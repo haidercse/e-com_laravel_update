@@ -4,7 +4,7 @@
 namespace App\Http\Controllers\Api\V2;
 
 use Illuminate\Http\Request;
-use App\ManualPaymentMethod;
+use App\Models\ManualPaymentMethod;
 
 class PaymentTypesController
 {

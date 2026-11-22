@@ -94,7 +94,10 @@ class AddressController extends Controller
 
     public function updateShippingAddress(Request $request)
     {
-        $address = Address::find($request->id);
+        $address = Address::where('id', $request->id)->where('user_id', auth()->id())->first();
+        if (!$address) {
+            return $this->notFound('Address not found');
+        }
         $address->address = $request->address;
         $address->country_id = $request->country_id;
         $address->state_id = $request->state_id;
@@ -111,7 +114,10 @@ class AddressController extends Controller
 
     public function updateShippingAddressLocation(Request $request)
     {
-        $address = Address::find($request->id);
+        $address = Address::where('id', $request->id)->where('user_id', auth()->id())->first();
+        if (!$address) {
+            return $this->notFound('Address not found');
+        }
         $address->latitude = $request->latitude;
         $address->longitude = $request->longitude;
         $address->save();
@@ -125,7 +131,10 @@ class AddressController extends Controller
 
     public function deleteShippingAddress($id)
     {
-        $address = Address::find($id);
+        $address = Address::where('id', $id)->where('user_id', auth()->id())->first();
+        if (!$address) {
+            return $this->notFound('Address not found');
+        }
         $address->delete();
         return response()->json([
             'result' => true,
@@ -135,9 +144,13 @@ class AddressController extends Controller
 
     public function makeShippingAddressDefault(Request $request)
     {
-        Address::where('user_id', $request->user_id)->update(['set_default' => 0]); //make all user addressed non default first
+        $address = Address::where('id', $request->id)->where('user_id', auth()->id())->first();
+        if (!$address) {
+            return $this->notFound('Address not found');
+        }
 
-        $address = Address::find($request->id);
+        Address::where('user_id', auth()->id())->update(['set_default' => 0]); //make all user addressed non default first
+
         $address->set_default = 1;
         $address->save();
         return response()->json([
@@ -148,8 +161,12 @@ class AddressController extends Controller
 
     public function updateAddressInCart(Request $request)
     {
+        if (!Address::where('id', $request->address_id)->where('user_id', auth()->id())->exists()) {
+            return $this->notFound('Address not found');
+        }
+
         try {
-            Cart::where('user_id', $request->user_id)->update(['address_id' => $request->address_id]);
+            Cart::where('user_id', auth()->id())->update(['address_id' => $request->address_id]);
 
         } catch (\Exception $e) {
             return response()->json([

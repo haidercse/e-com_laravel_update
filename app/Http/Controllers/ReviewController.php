@@ -17,6 +17,7 @@ class ReviewController extends Controller
      */
     public function index(Request $request)
     {
+        $this->authorizeAdmin();
         $reviews = Review::orderBy('created_at', 'desc')->paginate(15);
         return view('backend.product.reviews.index', compact('reviews'));
     }
@@ -133,6 +134,7 @@ class ReviewController extends Controller
 
     public function updatePublished(Request $request)
     {
+        $this->authorizeAdmin();
         $review = Review::findOrFail($request->id);
         $review->status = $request->status;
         $review->save();

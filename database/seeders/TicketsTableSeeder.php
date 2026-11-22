@@ -2,23 +2,15 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
 class TicketsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('tickets')->delete();
-        
-        
-        
+        $this->seedDemoTable('tickets');
     }
 }

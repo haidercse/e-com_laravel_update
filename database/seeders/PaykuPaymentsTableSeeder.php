@@ -2,23 +2,16 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
+// Intentionally empty: Payku gateway records are written by the gateway callback only.
 class PaykuPaymentsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('payku_payments')->delete();
-        
-        
-        
+        $this->seedDemoTable('payku_payments', []);
     }
 }

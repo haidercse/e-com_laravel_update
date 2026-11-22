@@ -1,20 +1,17 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
-import { useRoute } from 'vue-router';
-import ProductCard from '../components/ProductCard.vue';
-import ProductSkeleton from '../components/ProductSkeleton.vue';
-import api, { extractList } from '../services/api';
-import { useCart } from '../services/cart';
+import { RouterLink, useRoute } from 'vue-router';
+import ProductGrid from '../components/ProductGrid.vue';
+import { catalogApi } from '../services/endpoints';
+import { listOf, usePagedProducts } from '../services/products';
 import { useI18n } from '../services/i18n';
 
 const route = useRoute();
-const category = ref(null);
-const products = ref([]);
-const loading = ref(true);
-const error = ref('');
-const cart = useCart();
 const { t } = useI18n();
+const category = ref(null);
+const subCategories = ref([]);
+const categoryId = computed(() => route.params.id);
 const title = computed(() => category.value?.name || t('category.eyebrow'));
 
 useHead({
@@ -22,42 +19,51 @@ useHead({
   meta: [{ name: 'description', content: computed(() => `${t('category.eyebrow')}: ${title.value}.`) }],
 });
 
+const { products, loading, loadingMore, error, total, hasMore, load, loadMore } = usePagedProducts((page) =>
+  catalogApi.categoryProducts(categoryId.value, { page }),
+);
+
 async function loadCategory() {
-  loading.value = true;
-  error.value = '';
-
-  try {
-    const [categoriesResponse, productsResponse] = await Promise.all([
-      api.get('/categories'),
-      api.get(`/products/category/${encodeURIComponent(route.params.id)}`),
-    ]);
-
-    category.value =
-      extractList(categoriesResponse.data).find((item) => String(item.id) === String(route.params.id)) || null;
-    products.value = extractList(productsResponse.data);
-  } catch (requestError) {
-    error.value = requestError.response?.data?.message || requestError.message;
-  } finally {
-    loading.value = false;
+  category.value = null;
+  subCategories.value = [];
+  load();
+  const [categoryResult, childResult] = await Promise.allSettled([catalogApi.categories(), catalogApi.subCategories(categoryId.value)]);
+  if (categoryResult.status === 'fulfilled') {
+    category.value = listOf(categoryResult.value.data).find((item) => String(item.id) === String(categoryId.value)) || null;
   }
+  if (childResult.status === 'fulfilled') subCategories.value = listOf(childResult.value.data);
 }
 
-onMounted(loadCategory);
-watch(() => route.params.id, loadCategory);
+watch(categoryId, loadCategory, { immediate: true });
 </script>
 
 <template>
   <section>
-    <p class="text-xs font-semibold uppercase tracking-wide text-brand">{{ t('category.eyebrow') }}</p>
-    <h1 class="mt-1 text-2xl font-bold text-ink">{{ title }}</h1>
-    <p v-if="error" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ t('category.error') }}: {{ error }}</p>
-    <p v-if="cart.error.value" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ cart.error.value }}</p>
-    <div class="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-      <template v-if="loading">
-        <ProductSkeleton v-for="item in 8" :key="item" />
-      </template>
-      <ProductCard v-for="product in products" v-else :key="product.id" :product="product" @add-to-cart="cart.add" />
+    <nav class="mb-3 text-xs text-muted" aria-label="Breadcrumb">
+      <RouterLink to="/" class="hover:text-brand">Home</RouterLink> /
+      <RouterLink to="/categories" class="hover:text-brand">{{ t('header.categories') }}</RouterLink> /
+      <span class="text-ink">{{ title }}</span>
+    </nav>
+    <div class="flex flex-wrap items-end justify-between gap-3">
+      <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-brand">{{ t('category.eyebrow') }}</p>
+        <h1 class="mt-1 text-2xl font-bold text-ink">{{ title }}</h1>
+        <p v-if="!loading" class="mt-1 text-sm text-muted">{{ total }} products</p>
+      </div>
+      <RouterLink :to="{ name: 'search', query: { category: categoryId } }" class="text-sm font-semibold text-brand">Filter &amp; sort →</RouterLink>
     </div>
-    <p v-if="!loading && !error && !products.length" class="mt-5 rounded-xl bg-white p-8 text-center text-sm text-muted">{{ t('category.empty') }}</p>
+    <div v-if="subCategories.length" class="mt-4 flex flex-wrap gap-2">
+      <RouterLink v-for="child in subCategories" :key="child.id" :to="{ name: 'category', params: { id: child.id } }" class="rounded-full bg-white px-4 py-2 text-sm font-semibold text-muted shadow-card hover:text-brand">{{ child.name }}</RouterLink>
+    </div>
+    <ProductGrid
+      class="mt-5"
+      :products="products"
+      :loading="loading"
+      :loading-more="loadingMore"
+      :has-more="hasMore"
+      :error="error ? `${t('category.error')}: ${error}` : ''"
+      :empty="t('category.empty')"
+      @load-more="loadMore"
+    />
   </section>
 </template>

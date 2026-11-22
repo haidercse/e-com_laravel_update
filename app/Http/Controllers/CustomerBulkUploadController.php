@@ -32,7 +32,7 @@ class CustomerBulkUploadController extends Controller
 
         return PDF::loadView('backend.downloads.user',[
             'users' => $users,
-        ], [], [])->download('user.pdf');
+        ])->download('user.pdf');
     }
 
     public function customer_bulk_file(Request $request)

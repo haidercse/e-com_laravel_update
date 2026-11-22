@@ -329,7 +329,8 @@ class HomeController extends Controller
 
     public function show_product_edit_form(Request $request, $id)
     {
-        $product = Product::findOrFail($id);
+        // Sellers may only open their own products.
+        $product = Product::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
         $lang = $request->lang;
         $tags = json_decode($product->tags);
         $categories = Category::where('parent_id', 0)
@@ -540,7 +541,7 @@ class HomeController extends Controller
     {
         $categories = Category::where('digital', 1)->get();
         $lang = $request->lang;
-        $product = Product::find($id);
+        $product = Product::where('id', $id)->where('user_id', Auth::id())->firstOrFail();
         return view('frontend.user.seller.digitalproducts.product_edit', compact('categories', 'product', 'lang'));
     }
 

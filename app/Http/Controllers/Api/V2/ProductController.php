@@ -57,6 +57,27 @@ class ProductController extends Controller
         return new ProductMiniCollection(filter_products($products)->latest()->paginate(10));
     }
 
+    // Sub and sub-sub categories are rows in the same categories table (linked by
+    // parent_id), so they share the category lookup including their descendants.
+    public function subCategory($id, Request $request)
+    {
+        return $this->category($id, $request);
+    }
+
+    public function subSubCategory($id, Request $request)
+    {
+        return $this->category($id, $request);
+    }
+
+    // Latest products of a seller, featured ones first. $id is the shop id, like seller().
+    public function newFromSeller($id)
+    {
+        $shop = Shop::findOrFail($id);
+        $products = Product::where('user_id', $shop->user_id)->orderBy('featured', 'desc');
+
+        return new ProductMiniCollection(filter_products($products)->limit(10)->get());
+    }
+
 
     public function brand($id, Request $request)
     {
@@ -100,8 +121,9 @@ class ProductController extends Controller
 
     public function related($id)
     {
-        return Cache::remember("app.related_products-$id", 86400, function () use ($id) {
-            $product = Product::find($id);
+        $product = Product::findOrFail($id);
+
+        return Cache::remember("app.related_products-$id", 86400, function () use ($id, $product) {
             $products = Product::where('category_id', $product->category_id)->where('id', '!=', $id);
             return new ProductMiniCollection(filter_products($products)->limit(10)->get());
         });

@@ -2,23 +2,15 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
 class CustomerPackageTranslationsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('customer_package_translations')->delete();
-        
-        
-        
+        $this->seedDemoTable('customer_package_translations');
     }
 }

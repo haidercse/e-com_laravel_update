@@ -2,43 +2,15 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
 class HomeCategoriesTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('home_categories')->delete();
-        
-        \DB::table('home_categories')->insert(array (
-            0 => 
-            array (
-                'id' => 1,
-                'category_id' => 1,
-                'subsubcategories' => '["1"]',
-                'status' => 1,
-                'created_at' => '2019-03-12 07:38:23',
-                'updated_at' => '2019-03-12 07:38:23',
-            ),
-            1 => 
-            array (
-                'id' => 2,
-                'category_id' => 2,
-                'subsubcategories' => '["10"]',
-                'status' => 1,
-                'created_at' => '2019-03-12 07:44:54',
-                'updated_at' => '2019-03-12 07:44:54',
-            ),
-        ));
-        
-        
+        $this->seedDemoTable('home_categories');
     }
 }

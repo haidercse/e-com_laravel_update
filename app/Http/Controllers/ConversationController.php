@@ -201,6 +201,7 @@ class ConversationController extends Controller
     public function destroy($id)
     {
         $conversation = Conversation::findOrFail(decrypt($id));
+        abort_unless($this->isAdmin() || in_array(Auth::id(), [$conversation->sender_id, $conversation->receiver_id]), 403);
         foreach ($conversation->messages as $key => $message) {
             $message->delete();
         }

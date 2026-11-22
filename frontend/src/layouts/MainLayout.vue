@@ -5,12 +5,14 @@ import api, { extractList } from '../services/api';
 import { useCart } from '../services/cart';
 import { useI18n } from '../services/i18n';
 import { useAuth } from '../services/auth';
+import { useCompare } from '../services/compare';
 import { catalogApi } from '../services/endpoints';
 
 const route = useRoute();
 const router = useRouter();
 const cart = useCart();
 const auth = useAuth();
+const compare = useCompare();
 const { locale, setLocale, t } = useI18n();
 const cartOpen = ref(false);
 const menuOpen = ref(false);
@@ -156,6 +158,27 @@ async function toggleMenu() {
 
           <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
             <RouterLink
+              v-if="compare.count.value"
+              to="/compare"
+              class="relative hidden h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-brand-tint active:scale-95 sm:flex"
+              :aria-label="`Compare (${compare.count.value})`"
+            >
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M7 4v16M17 4v16M3 8h8M13 16h8" />
+              </svg>
+              <span class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[10px] font-bold text-white">{{ compare.count.value }}</span>
+            </RouterLink>
+            <RouterLink
+              v-if="auth.user.value"
+              to="/notifications"
+              class="hidden h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-brand-tint active:scale-95 sm:flex"
+              aria-label="Notifications"
+            >
+              <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" />
+              </svg>
+            </RouterLink>
+            <RouterLink
               to="/account"
               class="flex h-10 w-10 items-center justify-center rounded-full text-ink transition-colors hover:bg-brand-tint active:scale-95"
               :aria-label="t('nav.account')"
@@ -208,11 +231,13 @@ async function toggleMenu() {
         <div class="mx-auto flex h-11 max-w-7xl items-center gap-7 px-6 text-sm">
           <RouterLink to="/" class="font-semibold text-brand">{{ t('header.home') }}</RouterLink>
           <RouterLink to="/categories" class="text-muted transition-colors hover:text-brand">{{ t('header.categories') }}</RouterLink>
+          <RouterLink to="/flash-deals" class="text-muted transition-colors hover:text-brand">Flash deals</RouterLink>
           <RouterLink to="/deals" class="text-muted transition-colors hover:text-brand">{{ t('header.deals') }}</RouterLink>
           <RouterLink to="/featured" class="text-muted transition-colors hover:text-brand">Featured</RouterLink>
           <RouterLink to="/best-sellers" class="text-muted transition-colors hover:text-brand">Best sellers</RouterLink>
-          <RouterLink to="/shops" class="text-muted transition-colors hover:text-brand">Shops</RouterLink>
-          <RouterLink to="/account" class="text-muted transition-colors hover:text-brand">{{ t('header.account') }}</RouterLink>
+          <RouterLink to="/brands" class="text-muted transition-colors hover:text-brand">Brands</RouterLink>
+          <RouterLink :to="{ name: 'shops' }" class="text-muted transition-colors hover:text-brand">Shops</RouterLink>
+          <RouterLink to="/coupons" class="text-muted transition-colors hover:text-brand">Coupons</RouterLink>
           <RouterLink to="/messages" class="text-muted transition-colors hover:text-brand">Messages</RouterLink>
           <RouterLink v-if="auth.user.value?.user_type === 'delivery_boy' || auth.user.value?.type === 'delivery_boy'" to="/delivery" class="text-muted transition-colors hover:text-brand">Delivery</RouterLink>
         </div>
@@ -241,22 +266,34 @@ async function toggleMenu() {
           <h2 class="font-bold text-ink">{{ t('footer.quickLinks') }}</h2>
           <div class="mt-3 flex flex-col gap-2 text-sm text-muted">
             <RouterLink to="/categories" class="hover:text-brand">{{ t('header.categories') }}</RouterLink>
-            <RouterLink to="/shops" class="hover:text-brand">Shops</RouterLink>
-            <RouterLink to="/deals" class="hover:text-brand">{{ t('header.deals') }}</RouterLink>
+            <RouterLink to="/brands" class="hover:text-brand">Brands</RouterLink>
+            <RouterLink :to="{ name: 'shops' }" class="hover:text-brand">Shops</RouterLink>
+            <RouterLink to="/inhouse" class="hover:text-brand">In-house products</RouterLink>
+            <RouterLink to="/flash-deals" class="hover:text-brand">Flash deals</RouterLink>
+            <RouterLink to="/coupons" class="hover:text-brand">Coupons</RouterLink>
+            <RouterLink to="/blog" class="hover:text-brand">Blog</RouterLink>
           </div>
         </div>
         <div>
           <h2 class="font-bold text-ink">{{ t('footer.customerService') }}</h2>
           <div class="mt-3 flex flex-col gap-2 text-sm text-muted">
             <RouterLink to="/account" class="hover:text-brand">{{ t('header.account') }}</RouterLink>
+            <RouterLink to="/track-your-order" class="hover:text-brand">Track your order</RouterLink>
+            <RouterLink to="/support-tickets" class="hover:text-brand">Support tickets</RouterLink>
             <RouterLink to="/messages" class="hover:text-brand">Messages</RouterLink>
-            <RouterLink to="/policies/return" class="hover:text-brand">Returns policy</RouterLink>
-            <RouterLink to="/policies/support" class="hover:text-brand">Support policy</RouterLink>
+            <RouterLink to="/compare" class="hover:text-brand">Compare</RouterLink>
           </div>
         </div>
         <div>
-          <h2 class="font-bold text-ink">{{ t('footer.safeShopping') }}</h2>
-          <p class="mt-3 text-sm leading-6 text-muted">{{ t('footer.safeDescription') }}</p>
+          <h2 class="font-bold text-ink">Policies</h2>
+          <div class="mt-3 flex flex-col gap-2 text-sm text-muted">
+            <RouterLink to="/returnpolicy" class="hover:text-brand">Return policy</RouterLink>
+            <RouterLink to="/supportpolicy" class="hover:text-brand">Support policy</RouterLink>
+            <RouterLink to="/sellerpolicy" class="hover:text-brand">Seller policy</RouterLink>
+            <RouterLink to="/terms" class="hover:text-brand">Terms &amp; conditions</RouterLink>
+            <RouterLink to="/privacypolicy" class="hover:text-brand">Privacy policy</RouterLink>
+          </div>
+          <p class="mt-4 text-xs leading-5 text-muted">{{ t('footer.safeDescription') }}</p>
         </div>
       </div>
       <div class="mx-auto mt-8 max-w-7xl border-t border-gray-100 px-4 pt-5 text-center text-xs text-gray-400 sm:px-6 md:text-left">
@@ -362,8 +399,23 @@ async function toggleMenu() {
           <RouterLink to="/deals" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
             <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">%</span> {{ t('menu.deals') }}
           </RouterLink>
-          <RouterLink to="/shops" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+          <RouterLink to="/flash-deals" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">⚡</span> Flash deals
+          </RouterLink>
+          <RouterLink to="/brands" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">B</span> Brands
+          </RouterLink>
+          <RouterLink :to="{ name: 'shops' }" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
             <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">S</span> Shops
+          </RouterLink>
+          <RouterLink to="/coupons" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">✂</span> Coupons
+          </RouterLink>
+          <RouterLink to="/track-your-order" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">⌖</span> Track order
+          </RouterLink>
+          <RouterLink v-if="compare.count.value" to="/compare" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
+            <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">⇆</span> Compare ({{ compare.count.value }})
           </RouterLink>
           <RouterLink to="/messages" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
             <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">✉</span> Messages
@@ -440,6 +492,7 @@ async function toggleMenu() {
           <RouterLink to="/checkout" class="block rounded-full bg-brand py-3 text-center font-semibold text-white transition-transform hover:bg-brand-hover active:scale-95" @click="cartOpen = false">
             {{ t('cart.checkout') }}
           </RouterLink>
+          <RouterLink to="/cart" class="mt-3 block text-center text-sm font-semibold text-brand" @click="cartOpen = false">View full cart</RouterLink>
         </div>
       </aside>
     </Transition>

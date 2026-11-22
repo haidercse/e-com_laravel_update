@@ -18,8 +18,11 @@ class DigitalProductController extends Controller
      *
      * @return \Illuminate\Http\Response
      */
+    // index/create/edit render admin (backend) views; sellers use the
+    // seller.digitalproducts.* pages in HomeController instead.
     public function index(Request $request)
     {
+        $this->authorizeAdmin();
         $sort_search    = null;
         $products       = Product::orderBy('created_at', 'desc');
         if ($request->has('search')){
@@ -37,6 +40,7 @@ class DigitalProductController extends Controller
      */
     public function create()
     {
+        $this->authorizeAdmin();
         $categories = Category::where('parent_id', 0)
             ->where('digital', 1)
             ->with('childrenCategories')
@@ -52,7 +56,7 @@ class DigitalProductController extends Controller
      */
     public function store(Request $request)
     {
-        //dd($request->all());
+        $this->authorizeSellerOrAdmin();
         $product                    = new Product;
         $product->name              = $request->name;
         $product->added_by          = $request->added_by;
@@ -145,6 +149,7 @@ class DigitalProductController extends Controller
      */
     public function edit(Request $request, $id)
     {
+        $this->authorizeAdmin();
         $lang = $request->lang;
         $product = Product::findOrFail($id);
         $categories = Category::where('parent_id', 0)
@@ -164,6 +169,7 @@ class DigitalProductController extends Controller
     public function update(Request $request, $id)
     {
         $product                    = Product::findOrFail($id);
+        $this->authorizeOwner($product->user_id);
         if($request->lang == env("DEFAULT_LANGUAGE")){
             $product->name          = $request->name;
             $product->description   = $request->description;
@@ -246,6 +252,7 @@ class DigitalProductController extends Controller
     public function destroy($id)
     {
         $product = Product::findOrFail($id);
+        $this->authorizeOwner($product->user_id);
         foreach ($product->product_translations as $key => $product_translation) {
             $product_translation->delete();
         }

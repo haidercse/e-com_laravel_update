@@ -54,20 +54,24 @@ class InvoiceController extends Controller
         }
 
         $order = Order::with(['orderDetails', 'orderDetails.product'])->findOrFail($id);
+
+        // The invoice shows the customer's name, address and phone: only the
+        // customer, the order's seller and admin staff may download it. The web
+        // route uses the session user, the API route the Sanctum token user.
+        $user = auth()->user() ?: auth('sanctum')->user();
+        $allowed = $user && (
+            in_array($user->user_type, ['admin', 'staff'])
+            || $order->user_id == $user->id
+            || $order->seller_id == $user->id
+        );
+        abort_unless($allowed, 404);
+
         return PDF::loadView('backend.invoices.invoice', [
             'order' => $order,
             'font_family' => $font_family,
             'direction' => $direction,
             'text_align' => $text_align,
             'not_text_align' => $not_text_align
-        ], [], [])->download('order-'.$order->code.'.pdf');
+        ])->download('order-'.$order->code.'.pdf');
     }
-        
-    }
-    
-     
-    
-    
-    
-
 }

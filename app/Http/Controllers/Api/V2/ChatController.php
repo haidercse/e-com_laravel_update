@@ -21,14 +21,32 @@ class ChatController extends Controller
         return new ConversationCollection($conversations);
     }
 
+    // A conversation is visible only to its two participants.
+    private function participantConversation($conversation_id)
+    {
+        $user_id = auth()->id();
+
+        return Conversation::where('id', $conversation_id)
+            ->where(function ($query) use ($user_id) {
+                $query->where('sender_id', $user_id)->orWhere('receiver_id', $user_id);
+            })
+            ->first();
+    }
+
     public function messages($id)
     {
+        if (!$this->participantConversation($id)) {
+            return $this->notFound('Conversation not found');
+        }
         $messages = Message::where('conversation_id', $id)->latest('id')->paginate(10);
         return new MessageCollection($messages);
     }
 
     public function insert_message(Request $request)
     {
+        if (!$this->participantConversation($request->conversation_id)) {
+            return $this->notFound('Conversation not found');
+        }
         $message = new Message;
         $message->conversation_id = $request->conversation_id;
         $message->user_id = $request->user_id;
@@ -47,6 +65,9 @@ class ChatController extends Controller
 
     public function get_new_messages($conversation_id, $last_message_id)
     {
+        if (!$this->participantConversation($conversation_id)) {
+            return $this->notFound('Conversation not found');
+        }
         $messages = Message::where('conversation_id', $conversation_id)->where('id', '>', $last_message_id)->latest('id')->paginate(10);
         return new MessageCollection($messages);
     }

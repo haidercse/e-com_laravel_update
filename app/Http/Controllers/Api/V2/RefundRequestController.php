@@ -2,10 +2,10 @@
 
 namespace App\Http\Controllers\Api\V2;
 
-use App\ClubPoint;
+use App\Models\ClubPoint;
 use App\Http\Resources\V2\RefundRequestCollection;
 use App\Models\OrderDetail;
-use App\RefundRequest;
+use App\Models\RefundRequest;
 use App\Models\User;
 use App\Models\Wallet;
 use Illuminate\Http\Request;
@@ -30,7 +30,21 @@ class RefundRequestController extends Controller
 
     public function send(Request $request)
     {
+        // Refunds are provided by the refund addon; its table may not be installed.
+        if (!\Illuminate\Support\Facades\Schema::hasTable('refund_requests')) {
+            return response()->json([
+                'success' => false,
+                'message' => translate('Refund requests are not available')
+            ]);
+        }
+
         $order_detail = OrderDetail::where('id', $request->id)->first();
+        if (!$order_detail) {
+            return response()->json([
+                'success' => false,
+                'message' => translate('Order item not found')
+            ]);
+        }
         $refund = new RefundRequest;
         $refund->user_id = $request->user_id;
         $refund->order_id = $order_detail->order_id;

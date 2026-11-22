@@ -137,7 +137,8 @@ class CustomerProductController extends Controller
             ->where('digital', 0)
             ->with('childrenCategories')
             ->get();
-        $product    = CustomerProduct::find($id);
+        $product    = CustomerProduct::findOrFail($id);
+        $this->authorizeOwner($product->user_id);
         $lang       = $request->lang;
         return view('frontend.user.customer.product_edit', compact('categories', 'product','lang'));
     }
@@ -151,7 +152,8 @@ class CustomerProductController extends Controller
      */
     public function update(Request $request, $id)
     {
-        $customer_product                       = CustomerProduct::find($id);
+        $customer_product                       = CustomerProduct::findOrFail($id);
+        $this->authorizeOwner($customer_product->user_id);
         if($request->lang == env("DEFAULT_LANGUAGE")){
             $customer_product->name             = $request->name;
             $customer_product->unit             = $request->unit;
@@ -227,6 +229,7 @@ class CustomerProductController extends Controller
     public function updateStatus(Request $request)
     {
         $product = CustomerProduct::findOrFail($request->id);
+        $this->authorizeOwner($product->user_id);
         $product->status = $request->status;
         if($product->save()){
             return 1;
@@ -237,6 +240,7 @@ class CustomerProductController extends Controller
     public function updatePublished(Request $request)
     {
         $product = CustomerProduct::findOrFail($request->id);
+        $this->authorizeOwner($product->user_id);
         $product->published = $request->status;
         if($product->save()){
             return 1;

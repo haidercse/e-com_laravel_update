@@ -9,6 +9,12 @@ class HomeCategoryController extends Controller
 {
     public function index()
     {
-        return new HomeCategoryCollection(HomeCategory::all());
+        $home_categories = HomeCategory::with('category')
+            ->where('status', 1)
+            ->get()
+            ->filter(fn ($home_category) => $home_category->category !== null)
+            ->values();
+
+        return new HomeCategoryCollection($home_categories);
     }
 }

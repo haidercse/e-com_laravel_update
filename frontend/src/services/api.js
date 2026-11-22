@@ -8,11 +8,20 @@ const api = axios.create({
   },
 });
 
+// When Laravel serves the built app (same origin), Sanctum treats API calls as
+// stateful and checks CSRF on POST/PUT/DELETE. The Blade shell
+// (frontend/vue-storefront.blade.php) renders the token in a meta tag.
+const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
+
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('ecom_access_token');
 
   if (token) {
     config.headers.Authorization = `Bearer ${token}`;
+  }
+
+  if (csrfToken) {
+    config.headers['X-CSRF-TOKEN'] = csrfToken;
   }
 
   return config;

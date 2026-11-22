@@ -22,6 +22,7 @@ class SellerWithdrawRequestController extends Controller
 
     public function request_index()
     {
+        $this->authorizeAdmin();
         $seller_withdraw_requests = SellerWithdrawRequest::paginate(15);
         return view('backend.sellers.seller_withdraw_requests.index', compact('seller_withdraw_requests'));
     }
@@ -44,6 +45,7 @@ class SellerWithdrawRequestController extends Controller
      */
     public function store(Request $request)
     {
+        abort_unless($this->isSeller() && Auth::user()->seller, 403);
         $seller_withdraw_request = new SellerWithdrawRequest;
         $seller_withdraw_request->user_id = Auth::user()->seller->id;
         $seller_withdraw_request->amount = $request->amount;
@@ -107,6 +109,7 @@ class SellerWithdrawRequestController extends Controller
 
     public function payment_modal(Request $request)
     {
+        $this->authorizeAdmin();
         $seller = Seller::findOrFail($request->id);
         $seller_withdraw_request = SellerWithdrawRequest::where('id', $request->seller_withdraw_request_id)->first();
         return view('backend.sellers.seller_withdraw_requests.payment_modal', compact('seller', 'seller_withdraw_request'));

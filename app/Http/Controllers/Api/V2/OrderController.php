@@ -153,7 +153,7 @@ class OrderController extends Controller
 
                 $order->seller_id = $product->user_id;
 
-                if (addon_is_activated('affiliate_system')) {
+                if (addon_is_activated('affiliate_system') && class_exists(AffiliateController::class)) {
                     if ($order_detail->product_referral_code) {
                         $referred_by_user = User::where('referral_code', $order_detail->product_referral_code)->first();
 

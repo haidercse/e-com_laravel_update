@@ -2,23 +2,16 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
+// Intentionally empty: Holds one-time reset tokens; real ones are created by the "forgot password" flow.
 class PasswordResetsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('password_resets')->delete();
-        
-        
-        
+        $this->seedDemoTable('password_resets', []);
     }
 }

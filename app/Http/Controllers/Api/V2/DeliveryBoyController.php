@@ -13,7 +13,8 @@ use App\Models\DeliveryBoy;
 use App\Models\DeliveryHistory;
 use App\Models\Order;
 use App\Models\User;
-use App\SmsTemplate;
+use App\Models\SmsTemplate;
+use App\Http\Controllers\AffiliateController;
 use App\Utility\SmsUtility;
 
 
@@ -309,7 +310,10 @@ class DeliveryBoyController extends Controller
      * @return \Illuminate\Http\Response
      */
     public function change_delivery_status(Request $request) {
-        $order = Order::find($request->order_id);
+        $order = Order::where('id', $request->order_id)->where('assign_delivery_boy', auth()->id())->first();
+        if (!$order) {
+            return $this->notFound('Order not found');
+        }
         $order->delivery_viewed = '0';
         $order->delivery_status = $request->status;
         $order->save();
@@ -323,7 +327,7 @@ class DeliveryBoyController extends Controller
 
         if($order->delivery_status == 'delivered') {
             foreach ($order->orderDetails as $key => $orderDetail) {
-                if (addon_is_activated('affiliate_system')) {
+                if (addon_is_activated('affiliate_system') && class_exists(AffiliateController::class)) {
                     if ($orderDetail->product_referral_code) {
                         $no_of_delivered = 0;
                         $no_of_canceled = 0;
@@ -367,7 +371,7 @@ class DeliveryBoyController extends Controller
         $order->save();
         $delivery_history->save();
 
-        if (addon_is_activated('otp_system') && SmsTemplate::where('identifier','delivery_status_change')->first()->status == 1){
+        if (addon_is_activated('otp_system') && optional(SmsTemplate::where('identifier','delivery_status_change')->first())->status == 1){
             try {
                 SmsUtility::delivery_status_change($order->user->phone, $order);
             } catch (\Exception $e) {
@@ -383,7 +387,10 @@ class DeliveryBoyController extends Controller
 
     public function cancel_request($id)
     {
-        $order =  Order::find($id);
+        $order = Order::where('id', $id)->where('assign_delivery_boy', auth()->id())->first();
+        if (!$order) {
+            return $this->notFound('Order not found');
+        }
 
         $order->cancel_request = 1;
         $order->cancel_request_at = date('Y-m-d H:i:s');

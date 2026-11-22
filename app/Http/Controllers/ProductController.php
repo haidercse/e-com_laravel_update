@@ -160,6 +160,9 @@ class ProductController extends Controller
      */
     public function store(Request $request)
     {
+        // Customers would otherwise create products owned by the admin (else branch below).
+        $this->authorizeSellerOrAdmin();
+
         $product = new Product;
         $product->name = $request->name;
         $product->added_by = $request->added_by;
@@ -504,6 +507,7 @@ class ProductController extends Controller
     public function update(Request $request, $id)
     {
         $product                    = Product::findOrFail($id);
+        $this->authorizeOwner($product->user_id);
         $product->category_id       = $request->category_id;
         $product->brand_id          = $request->brand_id;
         $product->barcode           = $request->barcode;
@@ -791,6 +795,7 @@ class ProductController extends Controller
     public function destroy($id)
     {
         $product = Product::findOrFail($id);
+        $this->authorizeOwner($product->user_id);
         foreach ($product->product_translations as $key => $product_translations) {
             $product_translations->delete();
         }
@@ -833,7 +838,7 @@ class ProductController extends Controller
      */
     public function duplicate(Request $request, $id)
     {
-        $product = Product::find($id);
+        $product = Product::findOrFail($id);
 
         if(Auth::user()->id == $product->user_id || Auth::user()->user_type == 'staff'){
             $product_new = $product->replicate();
@@ -893,6 +898,7 @@ class ProductController extends Controller
     public function updatePublished(Request $request)
     {
         $product = Product::findOrFail($request->id);
+        $this->authorizeOwner($product->user_id);
         $product->published = $request->status;
 
         if($product->added_by == 'seller' && addon_is_activated('seller_subscription')){
@@ -937,6 +943,7 @@ class ProductController extends Controller
     public function updateSellerFeatured(Request $request)
     {
         $product = Product::findOrFail($request->id);
+        $this->authorizeOwner($product->user_id);
         $product->seller_featured = $request->status;
         if($product->save()){
             return 1;

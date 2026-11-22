@@ -72,6 +72,25 @@ onMounted(async () => {
   }
 });
 
+// The invoice needs the API token, so it is fetched as a file instead of a plain link.
+const downloadingInvoiceId = ref(null);
+async function downloadInvoice(order) {
+  downloadingInvoiceId.value = order.id;
+  try {
+    const response = await api.get(`/invoice/download/${encodeURIComponent(order.id)}`, { responseType: 'blob' });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `order-${order.code || order.id}.pdf`;
+    link.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    notice.value = 'The invoice could not be downloaded. Please try again.';
+  } finally {
+    downloadingInvoiceId.value = null;
+  }
+}
+
 async function loadOrders(status = null) {
   const id = user.value?.id || localStorage.getItem('ecom_user_id');
   if (!id) return;
@@ -595,6 +614,8 @@ function money(value) {
     <div class="mt-6 grid gap-5 lg:grid-cols-[220px_minmax(0,1fr)]">
       <nav class="flex gap-2 overflow-x-auto rounded-xl bg-white p-2 shadow-card lg:block lg:space-y-1" aria-label="Account sections">
         <button v-for="item in [{ id: 'orders', label: 'Order history' }, { id: 'addresses', label: 'Addresses' }, { id: 'wishlist', label: 'Saved items' }, { id: 'wallet', label: 'Wallet' }, { id: 'points', label: 'Club points' }, { id: 'refunds', label: 'Refund requests' }, { id: 'profile', label: 'Profile settings' }]" :key="item.id" class="shrink-0 rounded-lg px-4 py-3 text-left text-sm font-semibold lg:block lg:w-full" :class="section === item.id ? 'bg-brand-tint text-brand' : 'text-muted hover:bg-gray-50'" type="button" @click="section = item.id">{{ item.label }}</button>
+        <RouterLink to="/notifications" class="block shrink-0 rounded-lg px-4 py-3 text-left text-sm font-semibold text-muted hover:bg-gray-50 lg:w-full">Notifications</RouterLink>
+        <RouterLink to="/support-tickets" class="block shrink-0 rounded-lg px-4 py-3 text-left text-sm font-semibold text-muted hover:bg-gray-50 lg:w-full">Support tickets</RouterLink>
       </nav>
 
       <div class="min-h-64 rounded-xl bg-white p-5 shadow-card sm:p-6">
@@ -724,16 +745,17 @@ function money(value) {
                       {{ expandedOrderId === String(order.id) ? 'Hide details' : 'View details' }}
                     </button>
 
-                    <a
-                      :href="`/invoice/${order.id}`"
-                      target="_blank"
-                      class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-gray-50 flex items-center gap-1"
+                    <button
+                      type="button"
+                      class="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-gray-50 flex items-center gap-1 disabled:opacity-60"
+                      :disabled="downloadingInvoiceId === order.id"
+                      @click="downloadInvoice(order)"
                     >
-                      <span>Invoice</span>
+                      <span>{{ downloadingInvoiceId === order.id ? 'Preparing…' : 'Invoice' }}</span>
                       <svg class="h-3.5 w-3.5 text-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
                       </svg>
-                    </a>
+                    </button>
 
                     <button
                       v-if="order.can_cancel || (String(order.delivery_status).toLowerCase() === 'pending' && String(order.payment_status).toLowerCase() !== 'paid')"

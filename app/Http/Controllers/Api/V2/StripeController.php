@@ -54,40 +54,89 @@ class StripeController extends Controller
                 ]
             ],
             'mode' => 'payment',
-            'success_url' => route('api.stripe.success', ["payment_type" => $request->payment_type, "combined_order_id" => $request->combined_order_id, "amount" => $request->amount, "user_id" => $request->user_id]),
+            // Stripe replaces {CHECKOUT_SESSION_ID}; success() verifies that session
+            // with Stripe instead of trusting the query string.
+            'success_url' => route('api.stripe.success') . '?session_id={CHECKOUT_SESSION_ID}',
             'cancel_url' => route('api.stripe.cancel'),
+            'metadata' => [
+                'payment_type' => $request->payment_type,
+                'combined_order_id' => $request->combined_order_id,
+                'user_id' => $request->user_id,
+            ],
         ]);
 
         return response()->json(['id' => $session->id, 'status' => 200]);
     }
 
+    // Browser return from Stripe Checkout: verify the session, then send the
+    // shopper back to the storefront with the outcome.
     public function success(Request $request)
     {
-        try {
-            $payment = ["status" => "Success"];
+        $result = $this->completeSession($request->session_id);
 
-            $payment_type = $request->payment_type;
+        return redirect($this->storefrontUrl($result['result'] ? 'success' : 'failed', $result['message']));
+    }
 
-            if ($payment_type == 'cart_payment') {
-
-                checkout_done($request->combined_order_id, json_encode($payment));
-            }
-
-            if ($payment_type == 'wallet_payment') {
-
-                wallet_payment_done($request->user_id, $request->amount, 'Stripe', json_encode($payment));
-            }
-
-            return response()->json(['result' => true, 'message' => translate("Payment is successful")]);
-
-
-        } catch (\Exception $e) {
-            return response()->json(['result' => false, 'message' => translate("Payment is unsuccessful")]);
-        }
+    // Same verification for API clients (e.g. the mobile app) that hold the session id.
+    public function callback(Request $request)
+    {
+        return response()->json($this->completeSession($request->session_id));
     }
 
     public function cancel(Request $request)
     {
-        return response()->json(['result' => false, 'message' => translate("Payment is cancelled")]);
+        return redirect($this->storefrontUrl('cancelled', translate("Payment is cancelled")));
+    }
+
+    private function completeSession($session_id)
+    {
+        if (!$session_id) {
+            return ['result' => false, 'message' => translate("Payment is unsuccessful")];
+        }
+
+        try {
+            \Stripe\Stripe::setApiKey(env('STRIPE_SECRET'));
+            $session = \Stripe\Checkout\Session::retrieve($session_id);
+        } catch (\Exception $e) {
+            return ['result' => false, 'message' => translate("Payment is unsuccessful")];
+        }
+
+        if ($session->payment_status !== 'paid') {
+            return ['result' => false, 'message' => translate("Payment is unsuccessful")];
+        }
+
+        $payment_type = $session->metadata->payment_type ?? null;
+        $payment = json_encode(['status' => 'Success', 'session_id' => $session->id, 'payment_intent' => $session->payment_intent]);
+
+        if ($payment_type == 'cart_payment') {
+            $combined_order = CombinedOrder::find($session->metadata->combined_order_id ?? null);
+            if (!$combined_order) {
+                return ['result' => false, 'message' => translate("Order not found")];
+            }
+            // Reloading the success page must not mark the order paid twice.
+            $already_paid = $combined_order->orders()->where('payment_status', 'paid')->exists();
+            if (!$already_paid) {
+                checkout_done($combined_order->id, $payment);
+            }
+        } elseif ($payment_type == 'wallet_payment') {
+            $user_id = $session->metadata->user_id ?? null;
+            $already_credited = \App\Models\Wallet::where('user_id', $user_id)
+                ->where('payment_method', 'Stripe')
+                ->where('payment_details', 'like', '%' . $session->id . '%')
+                ->exists();
+            if (!$already_credited) {
+                // The amount comes from Stripe, not from the request.
+                wallet_payment_done($user_id, $session->amount_total / 100, 'Stripe', $payment);
+            }
+        } else {
+            return ['result' => false, 'message' => translate("Payment is unsuccessful")];
+        }
+
+        return ['result' => true, 'message' => translate("Payment is successful")];
+    }
+
+    private function storefrontUrl($status, $message)
+    {
+        return url('/order-confirmed') . '?' . http_build_query(['payment' => $status, 'message' => $message]);
     }
 }

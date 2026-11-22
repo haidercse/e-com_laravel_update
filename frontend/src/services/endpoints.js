@@ -69,6 +69,20 @@ export const catalogApi = {
   paymentTypes: (params) => api.get('/payment-types', { params }),
   addons: () => api.get('/addon-list'),
   activatedSocialLogin: () => api.get('/activated-social-login'),
+  topFromSeller: (productId) => api.get(`/products/top-from-seller/${id(productId)}`),
+  blogs: (params) => api.get('/blogs', { params }),
+  blog: (slug) => api.get(`/blogs/${id(slug)}`),
+  coupons: (params) => api.get('/coupons', { params }),
+  page: (slug) => api.get(`/pages/${id(slug)}`),
+  trackOrder: (orderCode) => api.get('/track-order', { params: { order_code: orderCode } }),
+};
+
+export const supportApi = {
+  tickets: (params) => api.get('/support-tickets', { params }),
+  createTicket: (body) => api.post('/support-tickets', body),
+  ticket: (ticketId) => api.get(`/support-tickets/${id(ticketId)}`),
+  reply: (ticketId, body) => api.post(`/support-tickets/${id(ticketId)}/reply`, body),
+  notifications: (params) => api.get('/notifications', { params }),
 };
 
 export const commerceApi = {

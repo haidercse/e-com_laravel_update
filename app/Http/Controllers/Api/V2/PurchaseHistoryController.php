@@ -41,19 +41,22 @@ class PurchaseHistoryController extends Controller
 
     public function details($id)
     {
-        $order_query = Order::with(['orderDetails', 'orderDetails.product', 'user'])->where('id', $id);
+        $order_query = Order::with(['orderDetails', 'orderDetails.product', 'user'])->where('id', $id)->where('user_id', auth()->id());
         return new PurchaseHistoryCollection($order_query->get());
     }
 
     public function items($id)
     {
+        if (!Order::where('id', $id)->where('user_id', auth()->id())->exists()) {
+            return $this->notFound('Order not found');
+        }
         $order_query = OrderDetail::with(['product'])->where('order_id', $id);
         return new PurchaseHistoryItemsCollection($order_query->get());
     }
 
     public function cancel($id, Request $request)
     {
-        $userId = auth()->id() ?: $request->user_id;
+        $userId = auth()->id();
         $order = Order::where('id', $id)->where('user_id', $userId)->first();
 
         if (!$order) {

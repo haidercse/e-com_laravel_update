@@ -1,58 +1,61 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { useRoute } from 'vue-router';
-import ProductCard from '../components/ProductCard.vue';
-import ProductSkeleton from '../components/ProductSkeleton.vue';
+import ProductGrid from '../components/ProductGrid.vue';
 import { catalogApi } from '../services/endpoints';
-import { useCart } from '../services/cart';
+import { listOf, usePagedProducts } from '../services/products';
 
+// One view for the fixed product collections: brand, today's deals, featured,
+// best sellers and in-house products (frontend/inhouse_products.blade.php).
 const route = useRoute();
-const cart = useCart();
-const products = ref([]);
-const heading = ref('Products');
-const loading = ref(true);
-const error = ref('');
-const routeKey = computed(() => `${route.name}:${route.params.id || ''}`);
-useHead({ title: computed(() => `${heading.value} — FlixShop`) });
-function listOf(payload) { return payload?.data?.data || payload?.data || []; }
+const brandName = ref('');
 
-async function load() {
-  loading.value = true;
-  error.value = '';
-  products.value = [];
-  try {
-    let response;
-    if (route.name === 'brand-products') {
-      const [brandResponse, productsResponse] = await Promise.all([catalogApi.brands({ id: route.params.id }), catalogApi.brandProducts(route.params.id)]);
-      heading.value = listOf(brandResponse.data).find((brand) => String(brand.id) === String(route.params.id))?.name || 'Brand products';
-      response = productsResponse;
-    } else if (route.name === 'today-deals') {
-      heading.value = "Today's deals";
-      response = await catalogApi.todaysDeals();
-    } else if (route.name === 'featured-products') {
-      heading.value = 'Featured products';
-      response = await catalogApi.featuredProducts();
-    } else {
-      heading.value = 'Best sellers';
-      response = await catalogApi.bestSellers();
+const collections = {
+  'brand-products': { title: () => brandName.value || 'Brand products', fetch: (page) => catalogApi.brandProducts(route.params.id, { page }) },
+  'today-deals': { title: () => "Today's deals", fetch: () => catalogApi.todaysDeals() },
+  'featured-products': { title: () => 'Featured products', fetch: (page) => catalogApi.featuredProducts({ page }) },
+  'best-sellers': { title: () => 'Best sellers', fetch: () => catalogApi.bestSellers() },
+  inhouse: { title: () => 'In-house products', fetch: (page) => catalogApi.adminProducts({ page }) },
+};
+
+const collection = computed(() => collections[route.name] || collections['best-sellers']);
+const heading = computed(() => collection.value.title());
+useHead({ title: computed(() => `${heading.value} — FlixShop`) });
+
+const { products, loading, loadingMore, error, hasMore, load, loadMore } = usePagedProducts((page) => collection.value.fetch(page));
+
+async function loadCollection() {
+  brandName.value = '';
+  load();
+  if (route.name === 'brand-products') {
+    try {
+      const { data } = await catalogApi.brands();
+      brandName.value = listOf(data).find((brand) => String(brand.id) === String(route.params.id))?.name || '';
+    } catch {
+      brandName.value = '';
     }
-    products.value = listOf(response.data);
-  } catch (problem) { error.value = problem.response?.data?.message || problem.message; }
-  finally { loading.value = false; }
+  }
 }
-onMounted(load);
-watch(routeKey, load);
+
+watch(() => `${route.name}:${route.params.id || ''}`, loadCollection, { immediate: true });
 </script>
 
 <template>
   <section class="mx-auto max-w-7xl">
-    <header class="mb-5"><p class="text-xs font-bold uppercase tracking-wide text-brand">FlixShop collection</p><h1 class="mt-1 text-3xl font-extrabold text-ink">{{ heading }}</h1><p class="mt-2 text-sm text-muted">Browse the latest products selected for you.</p></header>
-    <p v-if="error" class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ error }}</p>
-    <div class="grid grid-cols-2 gap-3 md:grid-cols-3 md:gap-4 xl:grid-cols-5">
-      <template v-if="loading"><ProductSkeleton v-for="item in 10" :key="item" /></template>
-      <ProductCard v-for="product in products" v-else :key="product.id" :product="product" @add-to-cart="cart.add" />
-    </div>
-    <p v-if="!loading && !error && !products.length" class="mt-5 rounded-xl bg-white p-8 text-center text-sm text-muted">There are no products in this collection yet.</p>
+    <header class="mb-5">
+      <p class="text-xs font-bold uppercase tracking-wide text-brand">FlixShop collection</p>
+      <h1 class="mt-1 text-3xl font-extrabold text-ink">{{ heading }}</h1>
+      <p class="mt-2 text-sm text-muted">Browse the latest products selected for you.</p>
+    </header>
+    <ProductGrid
+      :products="products"
+      :loading="loading"
+      :loading-more="loadingMore"
+      :has-more="hasMore"
+      :error="error"
+      empty="There are no products in this collection yet."
+      @load-more="loadMore"
+    />
   </section>
 </template>

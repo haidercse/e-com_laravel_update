@@ -2,23 +2,16 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
+// Intentionally empty: M-Pesa gateway records are written by the gateway callback only.
 class TransactionsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        
-
-        \DB::table('transactions')->delete();
-        
-        
-        
+        $this->seedDemoTable('transactions', []);
     }
 }

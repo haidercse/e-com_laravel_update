@@ -2,34 +2,15 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
 
 class FlashDealsTableSeeder extends Seeder
 {
+    use SeedsDemoTable;
 
-    /**
-     * Auto generated seed file
-     *
-     * @return void
-     */
-    public function run()
+    public function run(): void
     {
-        \DB::table('flash_deals')->delete();
-        \DB::table('flash_deals')->insert([
-            [
-                'id' => 1,
-                'title' => 'Bangladesh Flash Sale',
-                'start_date' => time() - 86400,
-                'end_date' => time() + 86400,
-                'status' => 1,
-                'featured' => 1,
-                'background_color' => '#FF5733',
-                'text_color' => '#FFFFFF',
-                'banner' => 'banner4.jpg',
-                'slug' => 'bangladesh-flash-sale',
-                'created_at' => date('Y-m-d H:i:s'),
-                'updated_at' => date('Y-m-d H:i:s'),
-            ],
-        ]);
+        $this->seedDemoTable('flash_deals');
     }
 }

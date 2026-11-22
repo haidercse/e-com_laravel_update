@@ -3,9 +3,12 @@ import { computed, onMounted, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { useRoute } from 'vue-router';
 import api, { resolveAssetUrl } from '../services/api';
+import ProductGrid from '../components/ProductGrid.vue';
 import { useCart } from '../services/cart';
+import { useCompare } from '../services/compare';
 import { catalogApi, customerApi } from '../services/endpoints';
 import { useI18n } from '../services/i18n';
+import { listOf } from '../services/products';
 
 const route = useRoute();
 const product = ref(null);
@@ -20,13 +23,39 @@ const selectedOptions = ref({});
 const selectedColor = ref('');
 const variantInfo = ref(null);
 const variantLoading = ref(false);
+const related = ref([]);
+const sellerTop = ref([]);
+const activePhoto = ref('');
+const compare = useCompare();
 const { t } = useI18n();
 const userId = () => localStorage.getItem('ecom_user_id');
 const title = computed(() => product.value?.name || t('search.prompt'));
-const image = computed(() => resolveAssetUrl(product.value?.thumbnail_image || product.value?.thumbnail_img_url || product.value?.image));
+const gallery = computed(() => {
+  const paths = [product.value?.thumbnail_image, ...(product.value?.photos || []).map((photo) => photo.path)]
+    .filter(Boolean)
+    .map(resolveAssetUrl);
+  return [...new Set(paths)];
+});
+const image = computed(() => activePhoto.value || gallery.value[0] || resolveAssetUrl(product.value?.thumbnail_img_url || product.value?.image));
 const description = computed(() => product.value?.description || t('detail.fallback'));
+// Descriptions are HTML from the admin/seller editor. Render the formatting but
+// drop scripts, embeds and inline event handlers sellers could slip in.
+const safeDescription = computed(() => {
+  const doc = new DOMParser().parseFromString(String(description.value), 'text/html');
+  doc.querySelectorAll('script, style, iframe, object, embed, link, meta, form').forEach((node) => node.remove());
+  doc.body.querySelectorAll('*').forEach((node) => {
+    [...node.attributes].forEach((attribute) => {
+      const value = attribute.value.trim().toLowerCase();
+      if (attribute.name.startsWith('on') || ((attribute.name === 'href' || attribute.name === 'src') && value.startsWith('javascript:'))) {
+        node.removeAttribute(attribute.name);
+      }
+    });
+  });
+  return doc.body.innerHTML;
+});
+const plainDescription = computed(() => new DOMParser().parseFromString(String(description.value), 'text/html').body.textContent?.trim() || '');
 
-useHead({ title: computed(() => `${title.value} — FlixShop`), meta: [{ name: 'description', content: description }] });
+useHead({ title: computed(() => `${title.value} — FlixShop`), meta: [{ name: 'description', content: plainDescription }] });
 
 async function loadProduct() {
   loading.value = true;
@@ -39,12 +68,20 @@ async function loadProduct() {
     selectedOptions.value = {};
     selectedColor.value = '';
     variantInfo.value = null;
-    const [reviewResult, wishlistResult] = await Promise.allSettled([
+    activePhoto.value = '';
+    related.value = [];
+    sellerTop.value = [];
+    const [reviewResult, wishlistResult, relatedResult, sellerResult] = await Promise.allSettled([
       customerApi.reviews(route.params.id),
       userId() ? customerApi.isWishlisted({ product_id: route.params.id, user_id: userId() }) : Promise.resolve(null),
+      catalogApi.relatedProducts(route.params.id),
+      catalogApi.topFromSeller(route.params.id),
     ]);
     if (reviewResult.status === 'fulfilled') reviews.value = reviewResult.value.data?.data?.data || reviewResult.value.data?.data || [];
     if (wishlistResult.status === 'fulfilled' && wishlistResult.value) wishlisted.value = Boolean(wishlistResult.value.data?.is_in_wishlist);
+    if (relatedResult.status === 'fulfilled') related.value = listOf(relatedResult.value.data);
+    const sameId = (item) => String(item.id) === String(route.params.id);
+    if (sellerResult.status === 'fulfilled') sellerTop.value = listOf(sellerResult.value.data).filter((item) => !sameId(item));
   } catch (problem) {
     error.value = problem.response?.data?.message || problem.message;
   } finally { loading.value = false; }
@@ -64,7 +101,7 @@ async function updateVariant() {
     };
     const { data } = await catalogApi.variantPrice(params);
     variantInfo.value = data;
-    if (data.image) product.value.thumbnail_image = data.image;
+    if (data.image) activePhoto.value = data.image;
   } catch (problem) {
     variantInfo.value = null;
     feedback.value = problem.response?.data?.message || 'That product option is currently unavailable.';
@@ -111,12 +148,24 @@ watch(() => route.params.id, loadProduct);
   <p v-else-if="error" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ t('detail.error') }}: {{ error }}</p>
   <article v-else-if="product" class="overflow-hidden rounded-xl bg-white shadow-card">
     <div class="grid gap-6 p-4 sm:grid-cols-2 sm:p-6">
-      <img :src="image" :alt="title" class="aspect-square w-full rounded-lg bg-gray-50 object-contain" />
+      <div>
+        <img :src="image" :alt="title" class="aspect-square w-full rounded-lg bg-gray-50 object-contain" />
+        <div v-if="gallery.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
+          <button v-for="(photo, index) in gallery" :key="photo" class="h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-gray-50" :class="image === photo ? 'border-brand' : 'border-transparent'" type="button" :aria-label="`Show photo ${index + 1}`" @click="activePhoto = photo">
+            <img :src="photo" alt="" class="h-full w-full object-contain" />
+          </button>
+        </div>
+      </div>
       <div class="flex flex-col">
         <p class="text-xs font-semibold uppercase tracking-wide text-brand">{{ t('detail.eyebrow') }}</p>
         <h1 class="mt-2 text-2xl font-bold text-ink">{{ title }}</h1>
-        <p v-if="product.brand?.name" class="mt-2 text-sm text-muted">{{ product.brand.name }}</p>
-        <p class="mt-3 text-sm leading-6 text-muted">{{ description }}</p>
+        <p class="mt-2 text-sm text-muted">
+          <RouterLink v-if="product.brand?.id" :to="{ name: 'brand-products', params: { id: product.brand.id } }" class="font-semibold text-brand">{{ product.brand.name }}</RouterLink>
+          <span v-if="product.brand?.id && product.shop_name"> · </span>
+          <RouterLink v-if="product.shop_id" :to="{ name: 'shop', params: { id: product.shop_id } }" class="hover:text-brand">Sold by {{ product.shop_name }}</RouterLink>
+          <span v-else-if="product.shop_name">{{ product.shop_name }}</span>
+        </p>
+        <div class="prose prose-sm mt-3 max-w-none text-sm leading-6 text-muted" v-html="safeDescription" />
         <div v-for="choice in product.choice_options || []" :key="choice.name" class="mt-4">
           <label class="text-sm font-semibold text-ink">{{ choice.title }}
             <select v-model="selectedOptions[choice.name]" class="mt-1.5 block w-full max-w-xs rounded-lg border border-gray-200 bg-white px-3 py-2.5 text-sm font-normal" @change="updateVariant"><option value="">Choose {{ choice.title }}</option><option v-for="option in choice.options" :key="option" :value="option">{{ option }}</option></select>
@@ -130,6 +179,7 @@ watch(() => route.params.id, loadProduct);
         <div class="mt-5 flex flex-wrap gap-3">
           <button class="rounded-full bg-brand px-6 py-3 font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60" :disabled="variantLoading || (variantInfo && !variantInfo.stock)" type="button" @click="addProductToCart">{{ variantLoading ? 'Checking option…' : 'Add to cart' }}</button>
           <button class="rounded-full border border-brand px-6 py-3 font-semibold text-brand transition hover:bg-brand-tint" type="button" @click="toggleWishlist">{{ wishlisted ? '♥ Saved' : '♡ Save item' }}</button>
+          <button class="rounded-full border border-gray-200 px-6 py-3 text-sm font-semibold text-ink hover:border-brand" type="button" :aria-pressed="compare.has(product.id)" @click="compare.has(product.id) ? compare.remove(product.id) : compare.add(product.id)">{{ compare.has(product.id) ? '✓ In compare' : 'Compare' }}</button>
           <RouterLink v-if="product.seller_id" :to="{ name: 'messages', query: { product: product.id } }" class="rounded-full border border-gray-200 px-6 py-3 text-sm font-semibold text-ink hover:border-brand">Message seller</RouterLink>
         </div>
       </div>
@@ -145,4 +195,12 @@ watch(() => route.params.id, loadProduct);
       <p v-else class="mt-3 text-sm text-muted">No reviews yet.</p>
     </section>
   </article>
+  <section v-if="product && sellerTop.length" class="mt-8" aria-labelledby="seller-top-heading">
+    <h2 id="seller-top-heading" class="mb-4 text-xl font-bold text-ink">More from this seller</h2>
+    <ProductGrid :products="sellerTop.slice(0, 5)" />
+  </section>
+  <section v-if="product && related.length" class="mt-8" aria-labelledby="related-heading">
+    <h2 id="related-heading" class="mb-4 text-xl font-bold text-ink">Related products</h2>
+    <ProductGrid :products="related.slice(0, 10)" />
+  </section>
 </template>

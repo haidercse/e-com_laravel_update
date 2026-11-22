@@ -9,6 +9,17 @@ class CustomerController extends Controller
 {
     public function show($id)
     {
-        return new CustomerResource(Customer::find($id));
+        $customer = Customer::with('user')->find($id);
+
+        if (!$customer) {
+            return response()->json([
+                'data' => null,
+                'success' => false,
+                'status' => 404,
+                'message' => translate('Customer not found')
+            ], 404);
+        }
+
+        return new CustomerResource($customer);
     }
 }

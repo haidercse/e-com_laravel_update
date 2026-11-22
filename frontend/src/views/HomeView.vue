@@ -6,6 +6,8 @@ import ProductCard from '../components/ProductCard.vue';
 import ProductSkeleton from '../components/ProductSkeleton.vue';
 import api, { extractList, resolveAssetUrl } from '../services/api';
 import { useCart } from '../services/cart';
+import { catalogApi } from '../services/endpoints';
+import { listOf } from '../services/products';
 import { useI18n } from '../services/i18n';
 
 const { t } = useI18n();
@@ -20,7 +22,14 @@ const flashDeals = ref([]);
 const flashProducts = ref([]);
 const laptopProducts = ref([]);
 const banners = ref([]);
+const sliders = ref([]);
 const brands = ref([]);
+const featuredCategories = ref([]);
+const collections = ref([
+  { key: 'deals', title: "Today's deals", eyebrow: 'Ends tonight', to: '/deals', products: [] },
+  { key: 'featured', title: 'Featured products', eyebrow: 'Hand-picked', to: '/featured', products: [] },
+  { key: 'best', title: 'Best sellers', eyebrow: 'Customer favourites', to: '/best-sellers', products: [] },
+]);
 const loading = ref(true);
 const flashLoading = ref(true);
 const laptopLoading = ref(true);
@@ -54,7 +63,9 @@ const slides = computed(() => [
 
 const visibleCategories = computed(() => categories.value.slice(0, 8));
 const visibleProducts = computed(() => products.value.slice(0, 10));
-const heroImage = computed(() => banners.value.length ? resolveAssetUrl(banners.value[activeSlide.value % banners.value.length]?.photo) : '');
+// Admin home sliders first (home_slider_images), falling back to banners.
+const heroImages = computed(() => (sliders.value.length ? sliders.value : banners.value).map((item) => resolveAssetUrl(item.photo)).filter(Boolean));
+const heroImage = computed(() => heroImages.value.length ? heroImages.value[activeSlide.value % heroImages.value.length] : '');
 const flashDeal = computed(() => flashDeals.value[0] || null);
 const flashCountdown = computed(() => {
   const endDate = Number(flashDeal.value?.date);
@@ -65,11 +76,12 @@ const flashCountdown = computed(() => {
 
   const endTime = endDate < 1000000000000 ? endDate * 1000 : endDate;
   const remaining = Math.max(0, Math.floor((endTime - now.value) / 1000));
-  const hours = String(Math.floor(remaining / 3600)).padStart(2, '0');
+  const days = Math.floor(remaining / 86400);
+  const hours = String(Math.floor((remaining % 86400) / 3600)).padStart(2, '0');
   const minutes = String(Math.floor((remaining % 3600) / 60)).padStart(2, '0');
   const seconds = String(remaining % 60).padStart(2, '0');
 
-  return `${hours}:${minutes}:${seconds}`;
+  return `${days ? `${days}d ` : ''}${hours}:${minutes}:${seconds}`;
 });
 
 onMounted(async () => {
@@ -92,6 +104,21 @@ onMounted(async () => {
   if (bannerResult.status === 'fulfilled') {
     try { banners.value = extractList(bannerResult.value.data); } catch { banners.value = []; }
   }
+
+  // Secondary sections load after the first paint and stay hidden if empty.
+  Promise.allSettled([
+    catalogApi.sliders(),
+    catalogApi.featuredCategories(),
+    catalogApi.todaysDeals(),
+    catalogApi.featuredProducts(),
+    catalogApi.bestSellers(),
+  ]).then(([sliderResult, featuredCategoryResult, ...collectionResults]) => {
+    if (sliderResult.status === 'fulfilled') sliders.value = listOf(sliderResult.value.data);
+    if (featuredCategoryResult.status === 'fulfilled') featuredCategories.value = listOf(featuredCategoryResult.value.data);
+    collectionResults.forEach((result, index) => {
+      if (result.status === 'fulfilled') collections.value[index].products = listOf(result.value.data).slice(0, 5);
+    });
+  });
   if (brandResult.status === 'fulfilled') {
     try { brands.value = extractList(brandResult.value.data); } catch { brands.value = []; }
   }
@@ -297,6 +324,7 @@ async function addToCart(product) {
               <h2 id="flash-sale-heading" class="font-bold text-ink">{{ t('home.flashSale') }}</h2>
               <p class="text-xs text-muted">{{ t('home.flashSubtitle') }}</p>
             </div>
+            <RouterLink v-if="flashDeals.length" :to="{ name: 'flash-deal', params: { slug: flashDeal.slug || flashDeal.id } }" class="ml-2 text-xs font-semibold text-brand">{{ t('home.seeAll') }} →</RouterLink>
           </div>
           <div v-if="flashCountdown" class="rounded-lg bg-brand px-3 py-2 font-mono text-sm font-bold tracking-wider text-white" aria-live="polite">
             {{ flashCountdown }}
@@ -327,6 +355,40 @@ async function addToCart(product) {
         </div>
       </section>
 
+      <div v-if="banners.length" class="mt-8 grid gap-3 sm:grid-cols-2">
+        <a v-for="(banner, index) in banners.slice(0, 2)" :key="index" :href="banner.url || '/'" class="block overflow-hidden rounded-xl shadow-card">
+          <img :src="resolveAssetUrl(banner.photo)" :alt="`Promotion ${index + 1}`" class="aspect-[2/1] w-full object-cover transition-transform duration-300 hover:scale-[1.02]" loading="lazy" />
+        </a>
+      </div>
+
+      <section v-if="featuredCategories.length" class="mt-8" aria-labelledby="featured-categories-heading">
+        <div class="mb-4 flex items-end justify-between gap-3">
+          <h2 id="featured-categories-heading" class="text-xl font-bold text-ink sm:text-2xl">Featured categories</h2>
+          <RouterLink to="/categories" class="text-xs font-semibold text-brand sm:text-sm">{{ t('home.seeAll') }} →</RouterLink>
+        </div>
+        <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <RouterLink v-for="category in featuredCategories.slice(0, 12)" :key="category.id" :to="{ name: 'category', params: { id: category.id } }" class="group flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5">
+            <img v-if="category.banner || category.icon" :src="category.banner || category.icon" :alt="category.name" class="aspect-square w-full rounded-lg bg-gray-50 object-cover" loading="lazy" />
+            <span class="line-clamp-2 text-xs font-semibold text-ink group-hover:text-brand">{{ category.name }}</span>
+          </RouterLink>
+        </div>
+      </section>
+
+      <template v-for="collection in collections" :key="collection.key">
+        <section v-if="collection.products.length" class="mt-8" :aria-labelledby="`${collection.key}-heading`">
+          <div class="mb-4 flex items-end justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold uppercase tracking-wide text-brand">{{ collection.eyebrow }}</p>
+              <h2 :id="`${collection.key}-heading`" class="mt-1 text-xl font-bold text-ink sm:text-2xl">{{ collection.title }}</h2>
+            </div>
+            <RouterLink :to="collection.to" class="shrink-0 text-xs font-semibold text-brand sm:text-sm">{{ t('home.seeAll') }} →</RouterLink>
+          </div>
+          <div class="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+            <ProductCard v-for="product in collection.products" :key="product.id" :product="product" @add-to-cart="cart.add" />
+          </div>
+        </section>
+      </template>
+
       <section v-if="laptopLoading || laptopError || laptopProducts.length" class="mt-8" aria-labelledby="laptop-heading">
         <div class="mb-4 flex items-end justify-between gap-3">
           <div>
@@ -352,7 +414,7 @@ async function addToCart(product) {
       </section>
 
       <section v-if="brands.length" class="mt-8 rounded-xl border border-gray-100 bg-white p-4 shadow-card sm:p-5" aria-labelledby="top-brands-title">
-        <div class="mb-4 flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-wide text-brand">Popular labels</p><h2 id="top-brands-title" class="mt-1 text-lg font-bold text-ink">Shop top brands</h2></div><RouterLink to="/categories" class="text-sm font-semibold text-brand">Browse products →</RouterLink></div>
+        <div class="mb-4 flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-wide text-brand">Popular labels</p><h2 id="top-brands-title" class="mt-1 text-lg font-bold text-ink">Shop top brands</h2></div><RouterLink to="/brands" class="text-sm font-semibold text-brand">All brands →</RouterLink></div>
         <div class="flex gap-3 overflow-x-auto pb-1 sm:gap-4">
           <RouterLink v-for="brand in brands" :key="brand.id" :to="{ name: 'brand-products', params: { id: brand.id } }" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-lg p-2 text-center transition hover:bg-brand-tint sm:w-28"><img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="h-14 w-14 rounded-full bg-gray-50 object-contain p-2"/><span v-else class="grid h-14 w-14 place-items-center rounded-full bg-brand-tint font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span><span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span></RouterLink>
         </div>

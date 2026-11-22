@@ -106,6 +106,7 @@ class CouponController extends Controller
     public function sellerEdit($id)
     {
         $coupon = Coupon::findOrFail(decrypt($id));
+        $this->authorizeOwner($coupon->user_id);
         return view('frontend.user.seller.coupons.edit', compact('coupon'));
     }
 
@@ -139,9 +140,10 @@ class CouponController extends Controller
         }
 
         $coupon = Coupon::findOrFail($id);
+        $this->authorizeOwner($coupon->user_id);
         $this->setCouponData($request, $coupon);
         $coupon->save();
-        
+
         flash(translate('Coupon has been updated successfully'))->success();
         return redirect()->route('seller.coupon.index');
     }
@@ -161,6 +163,7 @@ class CouponController extends Controller
 
     public function sellerDestroy($id)
     {
+        $this->authorizeOwner(Coupon::findOrFail($id)->user_id);
         Coupon::destroy($id);
         flash(translate('Coupon has been deleted successfully'))->success();
         return redirect()->route('seller.coupon.index');

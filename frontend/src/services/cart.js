@@ -75,7 +75,6 @@ async function add(product, quantity = 1) {
       user_id: userId,
       quantity: requestedQuantity,
       variant: product.variation || '',
-      cost_matrix: import.meta.env.VITE_COST_MATRIX || '',
     });
 
     if (!response.data?.result) {

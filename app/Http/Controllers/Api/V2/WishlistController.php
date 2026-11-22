@@ -32,7 +32,10 @@ class WishlistController extends Controller
     public function destroy($id)
     {
         try {
-            Wishlist::destroy($id);
+            $deleted = Wishlist::where('id', $id)->where('user_id', auth()->id())->delete();
+            if (!$deleted) {
+                return $this->notFound('Wishlist item not found');
+            }
             return response()->json(['result' => true, 'message' => translate('Product is successfully removed from your wishlist')], 200);
         } catch (\Exception $e) {
             return response()->json(['result' => false, 'message' => $e->getMessage()], 200);

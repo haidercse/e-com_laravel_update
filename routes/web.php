@@ -63,8 +63,8 @@ Route::post('/home/section/best_sellers', 'HomeController@load_best_sellers_sect
 Route::post('/category/nav-element-list', 'HomeController@get_category_items')->name('category.elements');
 
 //Flash Deal Details Page
-Route::get('/flash-deals', 'HomeController@all_flash_deals')->name('flash-deals');
-Route::get('/flash-deal/{slug}', 'HomeController@flash_deal_details')->name('flash-deal-details');
+Route::view('/flash-deals', 'frontend.vue-storefront')->name('flash-deals');
+Route::view('/flash-deal/{slug}', 'frontend.vue-storefront')->name('flash-deal-details');
 
 
 Route::get('/sitemap.xml', function() {
@@ -91,7 +91,7 @@ Route::post('/product/variant_price', 'HomeController@variant_price')->name('pro
 Route::get('/shop/{slug}', 'HomeController@shop')->name('shop.visit');
 Route::get('/shop/{slug}/{type}', 'HomeController@filter_shop')->name('shop.visit.type');
 
-Route::get('/cart', 'CartController@index')->name('cart');
+Route::view('/cart', 'frontend.vue-storefront')->name('cart');
 Route::post('/cart/show-cart-modal', 'CartController@showCartModal')->name('cart.showCartModal');
 Route::post('/cart/addtocart', 'CartController@addToCart')->name('cart.addToCart');
 Route::post('/cart/addtocarts/', 'CartController@addToCarts')->name('cart.addToCarts');
@@ -142,23 +142,23 @@ Route::get('/stripe/success', 'StripePaymentController@success')->name('stripe.s
 Route::get('/stripe/cancel', 'StripePaymentController@cancel')->name('stripe.cancel');
 //Stripe END
 
-Route::get('/compare', 'CompareController@index')->name('compare');
+Route::view('/compare', 'frontend.vue-storefront')->name('compare');
 Route::get('/compare/reset', 'CompareController@reset')->name('compare.reset');
 Route::post('/compare/addToCompare', 'CompareController@addToCompare')->name('compare.addToCompare');
 
 Route::resource('subscribers', 'SubscriberController');
 
-Route::get('/brands', 'HomeController@all_brands')->name('brands.all');
+Route::view('/brands', 'frontend.vue-storefront')->name('brands.all');
 Route::view('/categories', 'frontend.vue-storefront')->name('categories.all');
-Route::get('/sellers', 'HomeController@all_seller')->name('sellers');
-Route::get('/coupons', 'HomeController@all_coupons')->name('coupons.all');
-Route::get('/inhouse', 'HomeController@inhouse_products')->name('inhouse.all');
+Route::view('/sellers', 'frontend.vue-storefront')->name('sellers');
+Route::view('/coupons', 'frontend.vue-storefront')->name('coupons.all');
+Route::view('/inhouse', 'frontend.vue-storefront')->name('inhouse.all');
 
-Route::get('/sellerpolicy', 'HomeController@sellerpolicy')->name('sellerpolicy');
-Route::get('/returnpolicy', 'HomeController@returnpolicy')->name('returnpolicy');
-Route::get('/supportpolicy', 'HomeController@supportpolicy')->name('supportpolicy');
-Route::get('/terms', 'HomeController@terms')->name('terms');
-Route::get('/privacypolicy', 'HomeController@privacypolicy')->name('privacypolicy');
+Route::view('/sellerpolicy', 'frontend.vue-storefront')->name('sellerpolicy');
+Route::view('/returnpolicy', 'frontend.vue-storefront')->name('returnpolicy');
+Route::view('/supportpolicy', 'frontend.vue-storefront')->name('supportpolicy');
+Route::view('/terms', 'frontend.vue-storefront')->name('terms');
+Route::view('/privacypolicy', 'frontend.vue-storefront')->name('privacypolicy');
 
 Route::group(['middleware' => ['user', 'verified', 'unbanned']], function() {
     Route::get('/dashboard', 'HomeController@dashboard')->name('dashboard');
@@ -240,7 +240,6 @@ Route::group(['middleware' => ['auth']], function() {
     Route::post('/products/add-more-choice-option', 'ProductController@add_more_choice_option')->name('products.add-more-choice-option');
 
     Route::get('invoice/{order_id}', 'InvoiceController@invoice_download')->name('invoice.download');
-    Route::get('orders/print', 'InvoiceController@invoice_print')->name('invoice.print');
 
     Route::resource('orders', 'OrderController');
     Route::get('/orders/destroy/{id}', 'OrderController@destroy')->name('orders.destroy');
@@ -267,8 +266,6 @@ Route::group(['middleware' => ['auth']], function() {
     //Product Bulk Upload
     Route::get('/product-bulk-upload/index', 'ProductBulkUploadController@index')->name('product_bulk_upload.index');
     Route::post('/bulk-product-upload', 'ProductBulkUploadController@bulk_upload')->name('bulk_product_upload');
-    Route::get('/product-csv-download/{type}', 'ProductBulkUploadController@import_product')->name('product_csv.download');
-    Route::get('/vendor-product-csv-download/{id}', 'ProductBulkUploadController@import_vendor_product')->name('import_vendor_product.download');
     Route::group(['prefix' => 'bulk-upload/download'], function() {
         Route::get('/category', 'ProductBulkUploadController@pdf_download_category')->name('pdf.download_category');
         Route::get('/brand', 'ProductBulkUploadController@pdf_download_brand')->name('pdf.download_brand');
@@ -292,7 +289,7 @@ Route::group(['middleware' => ['auth']], function() {
 });
 
 Route::resource('shops', 'ShopController');
-Route::get('/track-your-order', 'HomeController@trackOrder')->name('orders.track');
+Route::view('/track-your-order', 'frontend.vue-storefront')->name('orders.track');
 
 Route::get('/instamojo/payment/pay-success', 'InstamojoController@success')->name('instamojo.success');
 
@@ -366,8 +363,8 @@ Route::post('/dopay/online', 'AuthorizeNetController@handleonlinepay')->name('do
 Route::get('/payku/callback/{id}', 'PaykuController@callback')->name('payku.result');
 
 //Blog Section
-Route::get('/blog', 'BlogController@all_blog')->name('blog');
-Route::get('/blog/{slug}', 'BlogController@blog_details')->name('blog.details');
+Route::view('/blog', 'frontend.vue-storefront')->name('blog');
+Route::view('/blog/{slug}', 'frontend.vue-storefront')->name('blog.details');
 
 
 //mobile app balnk page for webview
@@ -377,4 +374,16 @@ Route::get('/mobile-page/{slug}', 'PageController@mobile_custom_page')->name('mo
 Route::view('/categories/{id}', 'frontend.vue-storefront');
 Route::view('/products/{id}', 'frontend.vue-storefront');
 Route::view('/account', 'frontend.vue-storefront');
-Route::get('/{slug}', 'PageController@show_custom_page')->name('custom-pages.show_custom_page');
+Route::view('/sellers/{id}', 'frontend.vue-storefront');
+Route::view('/brands/{id}', 'frontend.vue-storefront');
+Route::view('/deals', 'frontend.vue-storefront');
+Route::view('/featured', 'frontend.vue-storefront');
+Route::view('/best-sellers', 'frontend.vue-storefront');
+Route::view('/messages', 'frontend.vue-storefront');
+Route::view('/delivery', 'frontend.vue-storefront');
+Route::view('/order-confirmed', 'frontend.vue-storefront');
+Route::view('/support-tickets', 'frontend.vue-storefront');
+Route::view('/support-tickets/{id}', 'frontend.vue-storefront');
+Route::view('/notifications', 'frontend.vue-storefront');
+Route::view('/policies/{type}', 'frontend.vue-storefront');
+Route::view('/{slug}', 'frontend.vue-storefront')->name('custom-pages.show_custom_page');

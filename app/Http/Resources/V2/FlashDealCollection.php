@@ -22,7 +22,10 @@ class FlashDealCollection extends ResourceCollection
                 return [
                     'id' => $data->id,
                     'title' => $data->title,
+                    'slug' => $data->slug,
                     'date' => (int) $data->end_date,
+                    'background_color' => $data->background_color,
+                    'text_color' => $data->text_color,
                     'banner' => api_asset($data->banner)
                 ];
             })

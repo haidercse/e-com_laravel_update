@@ -18,29 +18,29 @@ Route::group(['prefix' => 'v2/auth', 'middleware' => ['app_language']], function
 
 Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::prefix('delivery-boy')->group(function () {
-        Route::get('dashboard-summary/{id}', 'Api\V2\DeliveryBoyController@dashboard_summary')->middleware('auth:sanctum');
-        Route::get('deliveries/completed/{id}', 'Api\V2\DeliveryBoyController@completed_delivery')->middleware('auth:sanctum');
-        Route::get('deliveries/cancelled/{id}', 'Api\V2\DeliveryBoyController@cancelled_delivery')->middleware('auth:sanctum');
-        Route::get('deliveries/on_the_way/{id}', 'Api\V2\DeliveryBoyController@on_the_way_delivery')->middleware('auth:sanctum');
-        Route::get('deliveries/picked_up/{id}', 'Api\V2\DeliveryBoyController@picked_up_delivery')->middleware('auth:sanctum');
-        Route::get('deliveries/assigned/{id}', 'Api\V2\DeliveryBoyController@assigned_delivery')->middleware('auth:sanctum');
-        Route::get('collection-summary/{id}', 'Api\V2\DeliveryBoyController@collection_summary')->middleware('auth:sanctum');
-        Route::get('earning-summary/{id}', 'Api\V2\DeliveryBoyController@earning_summary')->middleware('auth:sanctum');
-        Route::get('collection/{id}', 'Api\V2\DeliveryBoyController@collection')->middleware('auth:sanctum');
-        Route::get('earning/{id}', 'Api\V2\DeliveryBoyController@earning')->middleware('auth:sanctum');
-        Route::get('cancel-request/{id}', 'Api\V2\DeliveryBoyController@cancel_request')->middleware('auth:sanctum');
-        Route::post('change-delivery-status', 'Api\V2\DeliveryBoyController@change_delivery_status')->middleware('auth:sanctum');
+        Route::get('dashboard-summary/{id}', 'Api\V2\DeliveryBoyController@dashboard_summary')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('deliveries/completed/{id}', 'Api\V2\DeliveryBoyController@completed_delivery')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('deliveries/cancelled/{id}', 'Api\V2\DeliveryBoyController@cancelled_delivery')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('deliveries/on_the_way/{id}', 'Api\V2\DeliveryBoyController@on_the_way_delivery')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('deliveries/picked_up/{id}', 'Api\V2\DeliveryBoyController@picked_up_delivery')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('deliveries/assigned/{id}', 'Api\V2\DeliveryBoyController@assigned_delivery')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('collection-summary/{id}', 'Api\V2\DeliveryBoyController@collection_summary')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('earning-summary/{id}', 'Api\V2\DeliveryBoyController@earning_summary')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('collection/{id}', 'Api\V2\DeliveryBoyController@collection')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('earning/{id}', 'Api\V2\DeliveryBoyController@earning')->middleware(['auth:sanctum', 'own_user:id']);
+        Route::get('cancel-request/{id}', 'Api\V2\DeliveryBoyController@cancel_request')->middleware(['auth:sanctum', 'own_user']);
+        Route::post('change-delivery-status', 'Api\V2\DeliveryBoyController@change_delivery_status')->middleware(['auth:sanctum', 'own_user']);
     });
 
 
     Route::get('get-search-suggestions', 'Api\V2\SearchSuggestionController@getList');
     Route::get('languages', 'Api\V2\LanguageController@getList');
 
-    Route::get('chat/conversations/{id}', 'Api\V2\ChatController@conversations')->middleware('auth:sanctum');
-    Route::get('chat/messages/{id}', 'Api\V2\ChatController@messages')->middleware('auth:sanctum');
-    Route::post('chat/insert-message', 'Api\V2\ChatController@insert_message')->middleware('auth:sanctum');
-    Route::get('chat/get-new-messages/{conversation_id}/{last_message_id}', 'Api\V2\ChatController@get_new_messages')->middleware('auth:sanctum');
-    Route::post('chat/create-conversation', 'Api\V2\ChatController@create_conversation')->middleware('auth:sanctum');
+    Route::get('chat/conversations/{id}', 'Api\V2\ChatController@conversations')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::get('chat/messages/{id}', 'Api\V2\ChatController@messages')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('chat/insert-message', 'Api\V2\ChatController@insert_message')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('chat/get-new-messages/{conversation_id}/{last_message_id}', 'Api\V2\ChatController@get_new_messages')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('chat/create-conversation', 'Api\V2\ChatController@create_conversation')->middleware(['auth:sanctum', 'own_user']);
 
     Route::apiResource('banners', 'Api\V2\BannerController')->only('index');
 
@@ -65,14 +65,14 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
     Route::apiResource('home-categories', 'Api\V2\HomeCategoryController')->only('index');
 
-    //Route::get('purchase-history/{id}', 'Api\V2\PurchaseHistoryController@index')->middleware('auth:sanctum');
-    //Route::get('purchase-history-details/{id}', 'Api\V2\PurchaseHistoryDetailController@index')->name('purchaseHistory.details')->middleware('auth:sanctum');
+    //Route::get('purchase-history/{id}', 'Api\V2\PurchaseHistoryController@index')->middleware(['auth:sanctum', 'own_user:id']);
+    //Route::get('purchase-history-details/{id}', 'Api\V2\PurchaseHistoryDetailController@index')->name('purchaseHistory.details')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::get('purchase-history/{id}', 'Api\V2\PurchaseHistoryController@index');
-    Route::get('purchase-history-details/{id}', 'Api\V2\PurchaseHistoryController@details');
-    Route::get('purchase-history-items/{id}', 'Api\V2\PurchaseHistoryController@items');
-    Route::post('purchase-history/cancel/{id}', 'Api\V2\PurchaseHistoryController@cancel')->middleware('auth:sanctum');
-    Route::get('invoice/download/{id}', 'InvoiceController@invoice_download');
+    Route::get('purchase-history/{id}', 'Api\V2\PurchaseHistoryController@index')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::get('purchase-history-details/{id}', 'Api\V2\PurchaseHistoryController@details')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('purchase-history-items/{id}', 'Api\V2\PurchaseHistoryController@items')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('purchase-history/cancel/{id}', 'Api\V2\PurchaseHistoryController@cancel')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('invoice/download/{id}', 'InvoiceController@invoice_download')->middleware('auth:sanctum');
 
     Route::get('filter/categories', 'Api\V2\FilterController@categories');
     Route::get('filter/brands', 'Api\V2\FilterController@brands');
@@ -88,6 +88,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('products/best-seller', 'Api\V2\ProductController@bestSeller');
     Route::get('products/related/{id}', 'Api\V2\ProductController@related')->name('products.related');
 
+    Route::get('products/top-from-seller/{id}', 'Api\V2\ProductController@topFromSeller')->name('products.topFromSeller');
     Route::get('products/featured-from-seller/{id}', 'Api\V2\ProductController@newFromSeller')->name('products.featuredromSeller');
     Route::get('products/search', 'Api\V2\ProductController@search');
     
@@ -95,25 +96,25 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('products/home', 'Api\V2\ProductController@home');
     Route::apiResource('products', 'Api\V2\ProductController')->except(['store', 'update', 'destroy']);
 
-    Route::get('cart-summary/{user_id}', 'Api\V2\CartController@summary')->middleware('auth:sanctum');
-    Route::post('carts/process', 'Api\V2\CartController@process')->middleware('auth:sanctum');
-    Route::post('carts/add', 'Api\V2\CartController@add')->middleware('auth:sanctum');
-    Route::post('carts/change-quantity', 'Api\V2\CartController@changeQuantity')->middleware('auth:sanctum');
-    Route::apiResource('carts', 'Api\V2\CartController')->only('destroy')->middleware('auth:sanctum');
-    Route::post('carts/{user_id}', 'Api\V2\CartController@getList')->middleware('auth:sanctum');
+    Route::get('cart-summary/{user_id}', 'Api\V2\CartController@summary')->middleware(['auth:sanctum', 'own_user:user_id']);
+    Route::post('carts/process', 'Api\V2\CartController@process')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('carts/add', 'Api\V2\CartController@add')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('carts/change-quantity', 'Api\V2\CartController@changeQuantity')->middleware(['auth:sanctum', 'own_user']);
+    Route::apiResource('carts', 'Api\V2\CartController')->only('destroy')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('carts/{user_id}', 'Api\V2\CartController@getList')->middleware(['auth:sanctum', 'own_user:user_id']);
 
 
-    Route::post('coupon-apply', 'Api\V2\CheckoutController@apply_coupon_code')->middleware('auth:sanctum');
-    Route::post('coupon-remove', 'Api\V2\CheckoutController@remove_coupon_code')->middleware('auth:sanctum');
+    Route::post('coupon-apply', 'Api\V2\CheckoutController@apply_coupon_code')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('coupon-remove', 'Api\V2\CheckoutController@remove_coupon_code')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::post('update-address-in-cart', 'Api\V2\AddressController@updateAddressInCart')->middleware('auth:sanctum');
+    Route::post('update-address-in-cart', 'Api\V2\AddressController@updateAddressInCart')->middleware(['auth:sanctum', 'own_user']);
 
     Route::get('payment-types', 'Api\V2\PaymentTypesController@getList');
 
     Route::get('reviews/product/{id}', 'Api\V2\ReviewController@index')->name('api.reviews.index');
-    Route::post('reviews/submit', 'Api\V2\ReviewController@submit')->name('api.reviews.submit');
+    Route::post('reviews/submit', 'Api\V2\ReviewController@submit')->name('api.reviews.submit')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::get('shop/user/{id}', 'Api\V2\ShopController@shopOfUser')->middleware('auth:sanctum');
+    Route::get('shop/user/{id}', 'Api\V2\ShopController@shopOfUser')->middleware(['auth:sanctum', 'own_user']);
     Route::get('shops/details/{id}', 'Api\V2\ShopController@info')->name('shops.info');
     Route::get('shops/products/all/{id}', 'Api\V2\ShopController@allProducts')->name('shops.allProducts');
     Route::get('shops/products/top/{id}', 'Api\V2\ShopController@topSellingProducts')->name('shops.topSellingProducts');
@@ -124,11 +125,11 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
 
     Route::apiResource('sliders', 'Api\V2\SliderController')->only('index');
 
-    Route::get('wishlists-check-product', 'Api\V2\WishlistController@isProductInWishlist');
-    Route::get('wishlists-add-product', 'Api\V2\WishlistController@add');
-    Route::get('wishlists-remove-product', 'Api\V2\WishlistController@remove');
-    Route::get('wishlists/{id}', 'Api\V2\WishlistController@index');
-    Route::apiResource('wishlists', 'Api\V2\WishlistController')->except(['index', 'update', 'show']);
+    Route::get('wishlists-check-product', 'Api\V2\WishlistController@isProductInWishlist')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('wishlists-add-product', 'Api\V2\WishlistController@add')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('wishlists-remove-product', 'Api\V2\WishlistController@remove')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('wishlists/{id}', 'Api\V2\WishlistController@index')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::apiResource('wishlists', 'Api\V2\WishlistController')->except(['index', 'update', 'show'])->middleware(['auth:sanctum', 'own_user']);
 
     Route::apiResource('settings', 'Api\V2\SettingsController')->only('index');
 
@@ -136,22 +137,22 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('policies/support', 'Api\V2\PolicyController@supportPolicy')->name('policies.support');
     Route::get('policies/return', 'Api\V2\PolicyController@returnPolicy')->name('policies.return');
 
-    Route::get('user/info/{id}', 'Api\V2\UserController@info')->middleware('auth:sanctum');
-    Route::post('user/info/update', 'Api\V2\UserController@updateName')->middleware('auth:sanctum');
-    Route::get('user/shipping/address/{id}', 'Api\V2\AddressController@addresses')->middleware('auth:sanctum');
-    Route::post('user/shipping/create', 'Api\V2\AddressController@createShippingAddress')->middleware('auth:sanctum');
-    Route::post('user/shipping/update', 'Api\V2\AddressController@updateShippingAddress')->middleware('auth:sanctum');
-    Route::post('user/shipping/update-location', 'Api\V2\AddressController@updateShippingAddressLocation')->middleware('auth:sanctum');
-    Route::post('user/shipping/make_default', 'Api\V2\AddressController@makeShippingAddressDefault')->middleware('auth:sanctum');
-    Route::get('user/shipping/delete/{id}', 'Api\V2\AddressController@deleteShippingAddress')->middleware('auth:sanctum');
+    Route::get('user/info/{id}', 'Api\V2\UserController@info')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::post('user/info/update', 'Api\V2\UserController@updateName')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('user/shipping/address/{id}', 'Api\V2\AddressController@addresses')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::post('user/shipping/create', 'Api\V2\AddressController@createShippingAddress')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('user/shipping/update', 'Api\V2\AddressController@updateShippingAddress')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('user/shipping/update-location', 'Api\V2\AddressController@updateShippingAddressLocation')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('user/shipping/make_default', 'Api\V2\AddressController@makeShippingAddressDefault')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('user/shipping/delete/{id}', 'Api\V2\AddressController@deleteShippingAddress')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::get('clubpoint/get-list/{id}', 'Api\V2\ClubpointController@get_list')->middleware('auth:sanctum');
-    Route::post('clubpoint/convert-into-wallet', 'Api\V2\ClubpointController@convert_into_wallet')->middleware('auth:sanctum');
+    Route::get('clubpoint/get-list/{id}', 'Api\V2\ClubpointController@get_list')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::post('clubpoint/convert-into-wallet', 'Api\V2\ClubpointController@convert_into_wallet')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::get('refund-request/get-list/{id}', 'Api\V2\RefundRequestController@get_list')->middleware('auth:sanctum');
-    Route::post('refund-request/send', 'Api\V2\RefundRequestController@send')->middleware('auth:sanctum');
+    Route::get('refund-request/get-list/{id}', 'Api\V2\RefundRequestController@get_list')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::post('refund-request/send', 'Api\V2\RefundRequestController@send')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::post('get-user-by-access_token', 'Api\V2\UserController@getUserInfoByAccessToken')->middleware('auth:sanctum');
+    Route::post('get-user-by-access_token', 'Api\V2\UserController@getUserInfoByAccessToken')->middleware(['auth:sanctum', 'own_user']);
 
     Route::get('cities', 'Api\V2\AddressController@getCities');
     Route::get('states', 'Api\V2\AddressController@getStates');
@@ -160,10 +161,10 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('cities-by-state/{state_id}', 'Api\V2\AddressController@getCitiesByState');
     Route::get('states-by-country/{country_id}', 'Api\V2\AddressController@getStatesByCountry');
 
-    Route::get('shipping-options/{user_id}', 'Api\V2\ShippingController@options')->middleware('auth:sanctum');
-    Route::post('shipping_cost', 'Api\V2\ShippingController@shipping_cost')->middleware('auth:sanctum');
+    Route::get('shipping-options/{user_id}', 'Api\V2\ShippingController@options')->middleware(['auth:sanctum', 'own_user:user_id']);
+    Route::post('shipping_cost', 'Api\V2\ShippingController@shipping_cost')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::post('coupon/apply', 'Api\V2\CouponController@apply')->middleware('auth:sanctum');
+    Route::post('coupon/apply', 'Api\V2\CouponController@apply')->middleware(['auth:sanctum', 'own_user']);
 
 
     Route::any('stripe', 'Api\V2\StripeController@stripe');
@@ -187,7 +188,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::any('iyzico/callback', 'Api\V2\IyzicoController@callback')->name('api.iyzico.callback');
     Route::post('iyzico/success', 'Api\V2\IyzicoController@success')->name('api.iyzico.success');
 
-    Route::get('bkash/begin', 'Api\V2\BkashController@begin')->middleware('auth:sanctum');
+    Route::get('bkash/begin', 'Api\V2\BkashController@begin')->middleware(['auth:sanctum', 'own_user']);
     Route::get('bkash/api/webpage/{token}/{amount}', 'Api\V2\BkashController@webpage')->name('api.bkash.webpage');
     Route::any('bkash/api/checkout/{token}/{amount}', 'Api\V2\BkashController@checkout')->name('api.bkash.checkout');
     Route::any('bkash/api/execute/{token}', 'Api\V2\BkashController@execute')->name('api.bkash.execute');
@@ -195,7 +196,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::any('bkash/api/success', 'Api\V2\BkashController@success')->name('api.bkash.success');
     Route::post('bkash/api/process', 'Api\V2\BkashController@process')->name('api.bkash.process');
 
-    Route::get('nagad/begin', 'Api\V2\NagadController@begin')->middleware('auth:sanctum');
+    Route::get('nagad/begin', 'Api\V2\NagadController@begin')->middleware(['auth:sanctum', 'own_user']);
     Route::any('nagad/verify/{payment_type}', 'Api\V2\NagadController@verify')->name('app.nagad.callback_url');
     Route::post('nagad/process', 'Api\V2\NagadController@process');
 
@@ -210,27 +211,42 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::any('paytm/payment/pay', 'Api\V2\PaytmController@pay')->name('api.paytm.pay');
     Route::any('paytm/payment/callback', 'Api\V2\PaytmController@callback')->name('api.paytm.callback');
 
-    Route::post('payments/pay/wallet', 'Api\V2\WalletController@processPayment')->middleware('auth:sanctum');
-    Route::post('payments/pay/cod', 'Api\V2\PaymentController@cashOnDelivery')->middleware('auth:sanctum');
-    Route::post('payments/pay/manual', 'Api\V2\PaymentController@manualPayment')->middleware('auth:sanctum');
+    Route::post('payments/pay/wallet', 'Api\V2\WalletController@processPayment')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('payments/pay/cod', 'Api\V2\PaymentController@cashOnDelivery')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('payments/pay/manual', 'Api\V2\PaymentController@manualPayment')->middleware(['auth:sanctum', 'own_user']);
 
     Route::post('offline/payment/submit', 'Api\V2\OfflinePaymentController@submit')->name('api.offline.payment.submit');
 
-    Route::post('order/store', 'Api\V2\OrderController@store')->middleware('auth:sanctum');
-    Route::get('profile/counters/{user_id}', 'Api\V2\ProfileController@counters')->middleware('auth:sanctum');
-    Route::post('profile/update', 'Api\V2\ProfileController@update')->middleware('auth:sanctum');
-    Route::post('profile/update-device-token', 'Api\V2\ProfileController@update_device_token')->middleware('auth:sanctum');
-    Route::post('profile/update-image', 'Api\V2\ProfileController@updateImage')->middleware('auth:sanctum');
-    Route::post('profile/image-upload', 'Api\V2\ProfileController@imageUpload')->middleware('auth:sanctum');
-    Route::post('profile/check-phone-and-email', 'Api\V2\ProfileController@checkIfPhoneAndEmailAvailable')->middleware('auth:sanctum');
+    Route::post('order/store', 'Api\V2\OrderController@store')->middleware(['auth:sanctum', 'own_user']);
+    Route::get('profile/counters/{user_id}', 'Api\V2\ProfileController@counters')->middleware(['auth:sanctum', 'own_user:user_id']);
+    Route::post('profile/update', 'Api\V2\ProfileController@update')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('profile/update-device-token', 'Api\V2\ProfileController@update_device_token')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('profile/update-image', 'Api\V2\ProfileController@updateImage')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('profile/image-upload', 'Api\V2\ProfileController@imageUpload')->middleware(['auth:sanctum', 'own_user']);
+    Route::post('profile/check-phone-and-email', 'Api\V2\ProfileController@checkIfPhoneAndEmailAvailable')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::post('file/image-upload', 'Api\V2\FileController@imageUpload')->middleware('auth:sanctum');
+    Route::post('file/image-upload', 'Api\V2\FileController@imageUpload')->middleware(['auth:sanctum', 'own_user']);
 
-    Route::get('wallet/balance/{id}', 'Api\V2\WalletController@balance')->middleware('auth:sanctum');
-    Route::get('wallet/history/{id}', 'Api\V2\WalletController@walletRechargeHistory')->middleware('auth:sanctum');
+    Route::get('wallet/balance/{id}', 'Api\V2\WalletController@balance')->middleware(['auth:sanctum', 'own_user:id']);
+    Route::get('wallet/history/{id}', 'Api\V2\WalletController@walletRechargeHistory')->middleware(['auth:sanctum', 'own_user:id']);
 
     Route::get('flash-deals', 'Api\V2\FlashDealController@index');
     Route::get('flash-deal-products/{id}', 'Api\V2\FlashDealController@products');
+
+    // Storefront content that used to exist only as Blade pages.
+    Route::get('blogs', 'Api\V2\StorefrontController@blogs');
+    Route::get('blogs/{slug}', 'Api\V2\StorefrontController@blog');
+    Route::get('coupons', 'Api\V2\StorefrontController@coupons');
+    Route::get('pages/{slug}', 'Api\V2\StorefrontController@page');
+    Route::get('track-order', 'Api\V2\StorefrontController@trackOrder')->middleware('throttle:20,1');
+
+    Route::middleware(['auth:sanctum', 'own_user'])->group(function () {
+        Route::get('support-tickets', 'Api\V2\SupportController@tickets');
+        Route::post('support-tickets', 'Api\V2\SupportController@createTicket');
+        Route::get('support-tickets/{id}', 'Api\V2\SupportController@ticket');
+        Route::post('support-tickets/{id}/reply', 'Api\V2\SupportController@replyTicket');
+        Route::get('notifications', 'Api\V2\SupportController@notifications');
+    });
 
     //Addon list
     Route::get('addon-list', 'Api\V2\ConfigController@addon_list');

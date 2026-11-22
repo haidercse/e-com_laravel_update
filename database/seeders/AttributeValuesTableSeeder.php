@@ -2,16 +2,15 @@
 
 namespace Database\Seeders;
 
+use Database\Seeders\Support\SeedsDemoTable;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
 class AttributeValuesTableSeeder extends Seeder
 {
-    public function run()
+    use SeedsDemoTable;
+
+    public function run(): void
     {
-        DB::statement('SET FOREIGN_KEY_CHECKS=0;');
-        DB::table('attribute_values')->truncate();
-        // No data found for this table.
-        DB::statement('SET FOREIGN_KEY_CHECKS=1;');
+        $this->seedDemoTable('attribute_values');
     }
 }

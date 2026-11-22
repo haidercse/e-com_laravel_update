@@ -10,4 +10,16 @@ use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 class Controller extends BaseController
 {
     use AuthorizesRequests, DispatchesJobs, ValidatesRequests;
+
+    // JSON response for a record that is missing or belongs to another user.
+    // Both cases return the same 404 so record ids cannot be probed.
+    protected function notFound($message = 'Not found')
+    {
+        return response()->json([
+            'result' => false,
+            'success' => false,
+            'status' => 404,
+            'message' => translate($message),
+        ], 404);
+    }
 }

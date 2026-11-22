@@ -146,6 +146,8 @@ class OrderController extends Controller
     public function show($id)
     {
         $order = Order::findOrFail(decrypt($id));
+        // Renders an admin (backend) view, so it is admin only.
+        $this->authorizeAdmin();
         $order_shipping_address = json_decode($order->shipping_address);
         $delivery_boys = User::where('city', $order_shipping_address->city)
             ->where('user_type', 'delivery_boy')
@@ -480,6 +482,13 @@ class OrderController extends Controller
     public function destroy($id)
     {
         $order = Order::findOrFail($id);
+        // Admins may delete any order. Customers may cancel (delete) their own order
+        // while it is still pending and unpaid, as purchase_history.blade.php offers.
+        $customerCancel = Auth::check()
+            && $order->user_id == Auth::id()
+            && $order->payment_status == 'unpaid'
+            && optional($order->orderDetails->first())->delivery_status == 'pending';
+        abort_unless($this->isAdmin() || $customerCancel, 403);
         if ($order != null) {
             foreach ($order->orderDetails as $key => $orderDetail) {
                 try {
@@ -518,6 +527,7 @@ class OrderController extends Controller
     public function order_details(Request $request)
     {
         $order = Order::findOrFail($request->order_id);
+        $this->authorizeOrderSeller($order);
         $order->save();
         return view('frontend.user.seller.order_details_seller', compact('order'));
     }
@@ -525,6 +535,7 @@ class OrderController extends Controller
     public function update_delivery_status(Request $request)
     {
         $order = Order::findOrFail($request->order_id);
+        $this->authorizeOrderSeller($order);
         $order->delivery_viewed = '0';
         $order->delivery_status = $request->status;
         $order->save();
@@ -636,6 +647,7 @@ class OrderController extends Controller
 
    public function update_tracking_code(Request $request) {
         $order = Order::findOrFail($request->order_id);
+        $this->authorizeOrderSeller($order);
         $order->tracking_code = $request->tracking_code;
         $order->save();
 
@@ -645,6 +657,8 @@ class OrderController extends Controller
     public function update_payment_status(Request $request)
     {
         $order = Order::findOrFail($request->order_id);
+        // Without this a customer fell into the else branch and marked the whole order paid.
+        $this->authorizeOrderSeller($order);
         $order->payment_status_viewed = '0';
         $order->save();
 
@@ -705,6 +719,7 @@ class OrderController extends Controller
         if (addon_is_activated('delivery_boy')) {
 
             $order = Order::findOrFail($request->order_id);
+            $this->authorizeOrderSeller($order);
             $order->assign_delivery_boy = $request->delivery_boy;
             $order->delivery_history_date = date("Y-m-d H:i:s");
             $order->save();

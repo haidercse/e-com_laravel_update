@@ -71,6 +71,8 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('purchase-history/{id}', 'Api\V2\PurchaseHistoryController@index');
     Route::get('purchase-history-details/{id}', 'Api\V2\PurchaseHistoryController@details');
     Route::get('purchase-history-items/{id}', 'Api\V2\PurchaseHistoryController@items');
+    Route::post('purchase-history/cancel/{id}', 'Api\V2\PurchaseHistoryController@cancel')->middleware('auth:sanctum');
+    Route::get('invoice/download/{id}', 'InvoiceController@invoice_download');
 
     Route::get('filter/categories', 'Api\V2\FilterController@categories');
     Route::get('filter/brands', 'Api\V2\FilterController@brands');
@@ -158,6 +160,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('cities-by-state/{state_id}', 'Api\V2\AddressController@getCitiesByState');
     Route::get('states-by-country/{country_id}', 'Api\V2\AddressController@getStatesByCountry');
 
+    Route::get('shipping-options/{user_id}', 'Api\V2\ShippingController@options')->middleware('auth:sanctum');
     Route::post('shipping_cost', 'Api\V2\ShippingController@shipping_cost')->middleware('auth:sanctum');
 
     Route::post('coupon/apply', 'Api\V2\CouponController@apply')->middleware('auth:sanctum');

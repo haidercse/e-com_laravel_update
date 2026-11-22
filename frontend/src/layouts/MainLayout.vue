@@ -219,6 +219,14 @@ async function toggleMenu() {
       </nav>
     </header>
 
+    <p
+      v-if="cart.error.value && !cartOpen"
+      class="mx-auto max-w-7xl px-3 pt-3 text-sm text-red-700 sm:px-6"
+      role="alert"
+    >
+      {{ cart.error.value }}
+    </p>
+
     <main class="mx-auto max-w-[1440px] px-3 py-4 sm:px-6 sm:py-6">
       <RouterView />
     </main>

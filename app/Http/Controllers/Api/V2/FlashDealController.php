@@ -18,12 +18,22 @@ class FlashDealController extends Controller
 
     public function products($id){
         $flash_deal = FlashDeal::find($id);
+        if (!$flash_deal) {
+            return response()->json([
+                'success' => false,
+                'status' => 404,
+                'message' => translate('Flash deal not found'),
+            ], 404);
+        }
+
         $products = collect();
-        foreach ($flash_deal->flashDealProducts as $key => $flash_deal_product) {
-            if(Product::find($flash_deal_product->product_id) != null){
-                $products->push(Product::find($flash_deal_product->product_id));
+        foreach ($flash_deal->flash_deal_products as $flash_deal_product) {
+            $product = Product::find($flash_deal_product->product_id);
+            if ($product) {
+                $products->push($product);
             }
         }
+
         return new ProductMiniCollection($products);
     }
 }

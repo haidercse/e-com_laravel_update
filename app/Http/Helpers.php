@@ -501,24 +501,24 @@ function getShippingCost($carts, $index)
     $admin_products = array();
     $seller_products = array();
 
-    $cartItem = $carts[$index];
-    $product = Product::find($cartItem['product_id']);
+    $targetCartItem = $carts[$index];
+    $product = Product::findOrFail($targetCartItem['product_id']);
 
     if ($product->digital == 1) {
         return 0;
     }
 
     foreach ($carts as $key => $cartItem) {
-        $product = Product::find($cartItem['product_id']);
-        if ($product->added_by == 'admin') {
+        $cartProduct = Product::findOrFail($cartItem['product_id']);
+        if ($cartProduct->added_by == 'admin') {
             array_push($admin_products, $cartItem['product_id']);
         } else {
             $product_ids = array();
-            if (isset($seller_products[$product->user_id])) {
-                $product_ids = $seller_products[$product->user_id];
+            if (isset($seller_products[$cartProduct->user_id])) {
+                $product_ids = $seller_products[$cartProduct->user_id];
             }
             array_push($product_ids, $cartItem['product_id']);
-            $seller_products[$product->user_id] = $product_ids;
+            $seller_products[$cartProduct->user_id] = $product_ids;
         }
     }
 
@@ -527,26 +527,31 @@ function getShippingCost($carts, $index)
     }
     elseif (get_setting('shipping_type') == 'seller_wise_shipping') {
         if ($product->added_by == 'admin') {
-            return get_setting('shipping_cost_admin') / count($admin_products);
+            return count($admin_products) ? get_setting('shipping_cost_admin') / count($admin_products) : 0;
         } else {
-            return Shop::where('user_id', $product->user_id)->first()->shipping_cost / count($seller_products[$product->user_id]);
+            $sellerProductCount = count($seller_products[$product->user_id] ?? []);
+            $shop = Shop::where('user_id', $product->user_id)->first();
+            return $shop && $sellerProductCount
+                ? $shop->shipping_cost / $sellerProductCount
+                : 0;
         }
     }
     elseif (get_setting('shipping_type') == 'area_wise_shipping') {
-        $shipping_info = Address::where('id', $carts[0]['address_id'])->first();
-        $city = City::where('id', $shipping_info->city_id)->first();
+        $shipping_info = Address::where('id', $targetCartItem['address_id'])->first();
+        $city = $shipping_info ? City::where('id', $shipping_info->city_id)->first() : null;
         if ($city != null) {
             if ($product->added_by == 'admin') {
-                return $city->cost / count($admin_products);
+                return count($admin_products) ? $city->cost / count($admin_products) : 0;
             } else {
-                return $city->cost / count($seller_products[$product->user_id]);
+                $sellerProductCount = count($seller_products[$product->user_id] ?? []);
+                return $sellerProductCount ? $city->cost / $sellerProductCount : 0;
             }
         }
         return 0;
     }
     else {
         if($product->is_quantity_multiplied && get_setting('shipping_type') == 'product_wise_shipping') {
-            return  $product->shipping_cost * $cartItem['quantity'];
+            return $product->shipping_cost * $targetCartItem['quantity'];
         }
         return $product->shipping_cost;
     }

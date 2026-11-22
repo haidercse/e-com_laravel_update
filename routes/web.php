@@ -104,7 +104,9 @@ Route::group(['prefix' => 'checkout', 'middleware' => ['user', 'verified', 'unba
 
    
 
-    Route::get('/', 'CheckoutController@get_shipping_info')->name('checkout.shipping_info');
+    Route::view('/', 'frontend.vue-storefront')
+        ->withoutMiddleware(['user', 'verified', 'unbanned'])
+        ->name('checkout.shipping_info');
     Route::any('/delivery_info', 'CheckoutController@store_shipping_info')->name('checkout.store_shipping_infostore');
     Route::post('/payment_select', 'CheckoutController@store_delivery_info')->name('checkout.store_delivery_info');
 
@@ -222,6 +224,8 @@ Route::group(['prefix' => 'seller', 'middleware' => ['seller', 'verified', 'user
     Route::any('/uploads/file-info', 'AizUploadController@file_info')->name('my_uploads.info');
     Route::get('/uploads/destroy/{id}', 'AizUploadController@destroy')->name('my_uploads.destroy');
 });
+
+Route::get('invoice/{order_id}', 'InvoiceController@invoice_download')->name('invoice.download');
 
 Route::group(['middleware' => ['auth']], function() {
     Route::post('/products/store/', 'ProductController@store')->name('products.store');

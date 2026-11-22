@@ -23,7 +23,8 @@ class OrderController extends Controller
 {
     public function store(Request $request, $set_paid = false)
     {
-        $cartItems = Cart::where('user_id', $request->user_id)->get();
+        $userId = $request->user_id ?: (auth()->user() ? auth()->user()->id : null);
+        $cartItems = Cart::where('user_id', $userId)->get();
 
         if ($cartItems->isEmpty()) {
             return response()->json([
@@ -33,18 +34,25 @@ class OrderController extends Controller
             ]);
         }
 
-        $user = User::find($request->user_id);
+        $user = User::find($userId) ?: auth()->user();
+        if (!$user) {
+            return response()->json([
+                'combined_order_id' => 0,
+                'result' => false,
+                'message' => translate('User not found')
+            ], 404);
+        }
 
-
-        $address = Address::where('id', $cartItems->first()->address_id)->first();
+        $addressId = $cartItems->first()->address_id ?: $request->address_id;
+        $address = $addressId ? Address::where('id', $addressId)->first() : null;
         $shippingAddress = [];
         if ($address != null) {
             $shippingAddress['name']        = $user->name;
             $shippingAddress['email']       = $user->email;
             $shippingAddress['address']     = $address->address;
-            $shippingAddress['country']     = $address->country->name;
-            $shippingAddress['state']       = $address->state->name;
-            $shippingAddress['city']        = $address->city->name;
+            $shippingAddress['country']     = optional($address->country)->name ?? '';
+            $shippingAddress['state']       = optional($address->state)->name ?? '';
+            $shippingAddress['city']        = optional($address->city)->name ?? '';
             $shippingAddress['postal_code'] = $address->postal_code;
             $shippingAddress['phone']       = $address->phone;
             if ($address->latitude || $address->longitude) {
@@ -102,8 +110,11 @@ class OrderController extends Controller
 
                 $product_variation = $cartItem['variation'];
 
-                $product_stock = $product->stocks->where('variant', $product_variation)->first();
-                if ($product->digital != 1 && $cartItem['quantity'] > $product_stock->qty) {
+                $product_stock = $product->stocks->first(function ($stock) use ($product_variation) {
+                    return (string) ($stock->variant ?? '') === (string) ($product_variation ?? '');
+                }) ?: $product->stocks->first();
+
+                if ($product->digital != 1 && $product_stock && $cartItem['quantity'] > $product_stock->qty) {
                     $order->delete();
                     $combined_order->delete();
                     return response()->json([
@@ -111,7 +122,7 @@ class OrderController extends Controller
                         'result' => false,
                         'message' => translate('The requested quantity is not available for ') . $product->name
                     ]);
-                } elseif ($product->digital != 1) {
+                } elseif ($product->digital != 1 && $product_stock) {
                     $product_stock->qty -= $cartItem['quantity'];
                     $product_stock->save();
                 }

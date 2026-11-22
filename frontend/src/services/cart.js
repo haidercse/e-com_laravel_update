@@ -5,6 +5,8 @@ const state = reactive({
   items: [],
   loading: false,
   error: '',
+  hasLoaded: false,
+  pendingCount: 0,
 });
 
 function getUserId() {
@@ -29,14 +31,19 @@ async function refresh() {
 
   if (!userId) {
     state.items = [];
+    state.pendingCount = 0;
+    state.hasLoaded = true;
+    state.loading = false;
     return;
   }
 
-  state.loading = true;
+  state.loading = !state.hasLoaded;
 
   try {
     const response = await api.post(`/carts/${encodeURIComponent(userId)}`);
     state.items = flattenCart(response.data);
+    state.pendingCount = 0;
+    state.hasLoaded = true;
   } catch (error) {
     state.error = messageFrom(error);
     throw error;
@@ -47,19 +54,26 @@ async function refresh() {
 
 async function add(product, quantity = 1) {
   const userId = getUserId();
+  const requestedQuantity = Number(quantity);
 
   if (!userId) {
     state.error = 'Sign in to add items to your cart.';
     return;
   }
 
+  if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
+    state.error = 'Enter a valid quantity.';
+    return;
+  }
+
   state.error = '';
+  state.pendingCount += requestedQuantity;
 
   try {
     const response = await api.post('/carts/add', {
       id: product.id,
       user_id: userId,
-      quantity,
+      quantity: requestedQuantity,
       variant: product.variation || '',
       cost_matrix: import.meta.env.VITE_COST_MATRIX || '',
     });
@@ -68,8 +82,11 @@ async function add(product, quantity = 1) {
       throw new Error(response.data?.message || 'The product could not be added.');
     }
 
-    await refresh();
+    refresh().catch((error) => {
+      state.error = messageFrom(error);
+    });
   } catch (error) {
+    state.pendingCount = Math.max(0, state.pendingCount - requestedQuantity);
     state.error = messageFrom(error);
   }
 }
@@ -80,6 +97,8 @@ async function setQuantity(item, quantity) {
     return;
   }
 
+  const previousQuantity = Number(item.quantity);
+  item.quantity = quantity;
   state.error = '';
 
   try {
@@ -92,13 +111,20 @@ async function setQuantity(item, quantity) {
       throw new Error(response.data?.message || 'The cart could not be updated.');
     }
 
-    await refresh();
+    refresh().catch((error) => {
+      state.error = messageFrom(error);
+    });
   } catch (error) {
+    item.quantity = previousQuantity;
     state.error = messageFrom(error);
   }
 }
 
 async function remove(itemId) {
+  const index = state.items.findIndex((item) => item.id === itemId);
+  if (index < 0) return;
+
+  const [removedItem] = state.items.splice(index, 1);
   state.error = '';
 
   try {
@@ -108,8 +134,13 @@ async function remove(itemId) {
       throw new Error(response.data?.message || 'The item could not be removed.');
     }
 
-    await refresh();
+    refresh().catch((error) => {
+      state.error = messageFrom(error);
+    });
   } catch (error) {
+    if (removedItem) {
+      state.items.splice(Math.min(index, state.items.length), 0, removedItem);
+    }
     state.error = messageFrom(error);
   }
 }
@@ -118,7 +149,7 @@ export function useCart() {
   return {
     items: computed(() => state.items),
     count: computed(() =>
-      state.items.reduce((total, item) => total + Number(item.quantity || 0), 0),
+      state.items.reduce((total, item) => total + Number(item.quantity || 0), 0) + state.pendingCount,
     ),
     subtotal: computed(() =>
       state.items.reduce(

@@ -58,6 +58,7 @@ class CartController extends Controller
 
     public function getList($user_id)
     {
+        $user_id = auth()->id();
         $owner_ids = Cart::where('user_id', $user_id)->select('owner_id')->groupBy('owner_id')->pluck('owner_id')->toArray();
         $currency_symbol = currency_symbol();
         $shops = [];
@@ -69,6 +70,11 @@ class CartController extends Controller
                 if (!empty($shop_items_raw_data)) {
                     foreach ($shop_items_raw_data as $shop_items_raw_data_item) {
                         $product = Product::where('id', $shop_items_raw_data_item["product_id"])->first();
+                        if (!$product) {
+                            continue;
+                        }
+
+                        $product_stock = $this->stockForVariant($product, $shop_items_raw_data_item['variation']);
                         $shop_items_data_item["id"] = intval($shop_items_raw_data_item["id"]) ;
                         $shop_items_data_item["owner_id"] =intval($shop_items_raw_data_item["owner_id"]) ;
                         $shop_items_data_item["user_id"] =intval($shop_items_raw_data_item["user_id"]) ;
@@ -80,9 +86,16 @@ class CartController extends Controller
                         $shop_items_data_item["currency_symbol"] = $currency_symbol;
                         $shop_items_data_item["tax"] =(double) $shop_items_raw_data_item["tax"];
                         $shop_items_data_item["shipping_cost"] =(double) $shop_items_raw_data_item["shipping_cost"];
+                        $shop_items_data_item["shipping_type"] = $shop_items_raw_data_item["shipping_type"];
+                        $shop_items_data_item["pickup_point"] = $shop_items_raw_data_item["pickup_point"];
+                        $shop_items_data_item["digital"] = (int) $product->digital;
+                        $shop_items_data_item["cash_on_delivery"] = (int) $product->cash_on_delivery;
+                        $shop_items_data_item["discount"] = (double) $shop_items_raw_data_item["discount"];
+                        $shop_items_data_item["coupon_code"] = $shop_items_raw_data_item["coupon_code"];
+                        $shop_items_data_item["coupon_applied"] = (int) $shop_items_raw_data_item["coupon_applied"];
                         $shop_items_data_item["quantity"] =intval($shop_items_raw_data_item["quantity"]) ;
                         $shop_items_data_item["lower_limit"] = intval($product->min_qty) ;
-                        $shop_items_data_item["upper_limit"] = intval($product->stocks->where('variant', $shop_items_raw_data_item['variation'])->first()->qty) ;
+                        $shop_items_data_item["upper_limit"] = intval($product_stock ? $product_stock->qty : 0) ;
 
                         $shop_items_data[] = $shop_items_data_item;
 
@@ -112,15 +125,30 @@ class CartController extends Controller
 
     public function add(Request $request)
     {
-        $product = Product::findOrFail($request->id);
+        $validated = $request->validate([
+            'id' => 'required|integer',
+            'quantity' => 'required|integer|min:1',
+            'variant' => 'nullable|string',
+        ]);
 
-        $variant = $request->variant;
+        $product = Product::findOrFail($validated['id']);
+        $variant = $validated['variant'] ?? '';
+        $quantity = (int) $validated['quantity'];
+        $userId = auth()->id();
+        $product_stock = $this->stockForVariant($product, $variant);
+
+        if (!$product_stock) {
+            return response()->json([
+                'result' => false,
+                'message' => translate('This product option is unavailable.'),
+            ], 422);
+        }
+
         $tax = 0;
 
-        if ($variant == '')
+        if ($variant == '') {
             $price = $product->unit_price;
-        else {
-            $product_stock = $product->stocks->where('variant', $variant)->first();
+        } else {
             $price = $product_stock->price;
         }
 
@@ -153,14 +181,20 @@ class CartController extends Controller
             }
         }
 
-        if ($product->min_qty > $request->quantity) {
+        if ($product->min_qty > $quantity) {
             return response()->json(['result' => false, 'message' => translate("Minimum")." {$product->min_qty} ".translate("item(s) should be ordered")], 200);
         }
 
-        $stock = $product->stocks->where('variant', $variant)->first()->qty;
+        $cartItem = Cart::where('user_id', $userId)
+            ->where('owner_id', $product->user_id)
+            ->where('product_id', $product->id)
+            ->where('variation', $variant)
+            ->first();
+        $stock = (int) $product_stock->qty;
+        $requestedQuantity = $quantity + ($cartItem ? (int) $cartItem->quantity : 0);
 
         $variant_string = $variant != null && $variant != "" ? translate("for")." ($variant)" : "";
-        if ($stock < $request->quantity) {
+        if ($stock < $requestedQuantity) {
             if ($stock == 0) {
                 return response()->json(['result' => false, 'message' => "Stock out"], 200);
             } else {
@@ -168,21 +202,30 @@ class CartController extends Controller
             }
         }
 
-        Cart::updateOrCreate([
-            'user_id' => $request->user_id,
-            'owner_id' => $product->user_id,
-            'product_id' => $request->id,
-            'variation' => $variant
-        ], [
-            'price' => $price,
-            'tax' => $tax,
-            'shipping_cost' => 0,
-            'quantity' => DB::raw("quantity + $request->quantity")
-        ]);
+        DB::transaction(function () use ($userId, $product, $variant, $price, $tax, $quantity) {
+            $cartItem = Cart::where('user_id', $userId)
+                ->where('owner_id', $product->user_id)
+                ->where('product_id', $product->id)
+                ->where('variation', $variant)
+                ->lockForUpdate()
+                ->first();
 
-        if(\App\Utility\NagadUtility::create_balance_reference($request->cost_matrix) == false){
-            return response()->json(['result' => false, 'message' => 'Cost matrix error' ]);
-        }
+            if (!$cartItem) {
+                $cartItem = new Cart([
+                    'user_id' => $userId,
+                    'owner_id' => $product->user_id,
+                    'product_id' => $product->id,
+                    'variation' => $variant,
+                    'quantity' => 0,
+                ]);
+            }
+
+            $cartItem->price = $price;
+            $cartItem->tax = $tax;
+            $cartItem->shipping_cost = 0;
+            $cartItem->quantity = (int) $cartItem->quantity + $quantity;
+            $cartItem->save();
+        });
 
         return response()->json([
             'result' => true,
@@ -192,12 +235,17 @@ class CartController extends Controller
 
     public function changeQuantity(Request $request)
     {
-        $cart = Cart::find($request->id);
+        $validated = $request->validate([
+            'id' => 'required|integer',
+            'quantity' => 'required|integer|min:1',
+        ]);
+        $cart = Cart::where('id', $validated['id'])->where('user_id', auth()->id())->first();
         if ($cart != null) {
+            $product_stock = $this->stockForVariant($cart->product, $cart->variation);
 
-            if ($cart->product->stocks->where('variant', $cart->variation)->first()->qty >= $request->quantity) {
+            if ($product_stock && $product_stock->qty >= $validated['quantity']) {
                 $cart->update([
-                    'quantity' => $request->quantity
+                    'quantity' => $validated['quantity']
                 ]);
 
                 return response()->json(['result' => true, 'message' => translate('Cart updated')], 200);
@@ -207,6 +255,13 @@ class CartController extends Controller
         }
 
         return response()->json(['result' => false, 'message' => translate('Something went wrong')], 200);
+    }
+
+    private function stockForVariant(Product $product, $variant)
+    {
+        return $product->stocks->first(function ($stock) use ($variant) {
+            return (string) ($stock->variant ?? '') === (string) ($variant ?? '');
+        });
     }
 
     public function process(Request $request)
@@ -224,7 +279,8 @@ class CartController extends Controller
                     return response()->json(['result' => false, 'message' => translate("Minimum")." {$product->min_qty} ".translate("item(s) should be ordered for")." {$product->name}"], 200);
                 }
 
-                $stock = $cart_item->product->stocks->where('variant', $cart_item->variation)->first()->qty;
+                $product_stock = $this->stockForVariant($cart_item->product, $cart_item->variation) ?: $cart_item->product->stocks->first();
+                $stock = $product_stock ? (int) $product_stock->qty : 0;
                 $variant_string = $cart_item->variation != null && $cart_item->variation != "" ? " ($cart_item->variation)" : "";
                 if ($stock >= $cart_quantities[$i]) {
                     $cart_item->update([
@@ -252,9 +308,9 @@ class CartController extends Controller
 
     }
 
-    public function destroy($id)
+    public function destroy(Request $request, $id)
     {
-        Cart::destroy($id);
+        Cart::where('id', $id)->where('user_id', $request->user()->id)->delete();
         return response()->json(['result' => true, 'message' => translate('Product is successfully removed from your cart')], 200);
     }
 }

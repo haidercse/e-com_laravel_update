@@ -16,29 +16,40 @@ class PasswordResetController extends Controller
 {
     public function forgetRequest(Request $request)
     {
-        if ($request->send_code_by == 'email') {
-            $user = User::where('email', $request->email_or_phone)->first();
-        } else {
-            $user = User::where('phone', $request->email_or_phone)->first();
-        }
+        $validated = $request->validate([
+            'send_code_by' => 'required|in:email,phone',
+            'email_or_phone' => 'required|string',
+        ]);
 
+        if ($validated['send_code_by'] == 'email') {
+            $user = User::where('email', $validated['email_or_phone'])->first();
+        } else {
+            $user = User::where('phone', $validated['email_or_phone'])->first();
+        }
 
         if (!$user) {
             return response()->json([
                 'result' => false,
-                'message' => translate('User is not found')], 404);
+                'message' => translate('User is not found')
+            ], 404);
         }
 
-        if ($user) {
-            $user->verification_code = rand(100000, 999999);
-            $user->save();
-            if ($request->send_code_by == 'phone') {
-
+        $user->verification_code = rand(100000, 999999);
+        $user->save();
+        try {
+            if ($validated['send_code_by'] == 'phone') {
                 $otpController = new OTPVerificationController();
                 $otpController->send_code($user);
             } else {
                 $user->notify(new AppEmailVerificationNotification());
             }
+        } catch (\Exception $e) {
+            \Log::error('Password reset code delivery failed: ' . $e->getMessage());
+
+            return response()->json([
+                'result' => false,
+                'message' => translate('Unable to send the reset code. Please check the mail or SMS settings and try again.')
+            ], 503);
         }
 
         return response()->json([
@@ -49,11 +60,25 @@ class PasswordResetController extends Controller
 
     public function confirmReset(Request $request)
     {
-        $user = User::where('verification_code', $request->verification_code)->first();
+        $validated = $request->validate([
+            'email_or_phone' => 'required|string',
+            'send_code_by' => 'required|in:email,phone',
+            'verification_code' => 'required|digits:6',
+            'password' => 'required|string|min:6',
+        ]);
+
+        $userQuery = User::where('verification_code', $validated['verification_code']);
+        if ($validated['send_code_by'] == 'email') {
+            $userQuery->where('email', $validated['email_or_phone']);
+        } else {
+            $userQuery->where('phone', $validated['email_or_phone']);
+        }
+
+        $user = $userQuery->first();
 
         if ($user != null) {
             $user->verification_code = null;
-            $user->password = Hash::make($request->password);
+            $user->password = Hash::make($validated['password']);
             $user->save();
             return response()->json([
                 'result' => true,
@@ -69,31 +94,42 @@ class PasswordResetController extends Controller
 
     public function resendCode(Request $request)
     {
+        $validated = $request->validate([
+            'verify_by' => 'required|in:email,phone',
+            'email_or_phone' => 'required|string',
+        ]);
 
-        if ($request->verify_by == 'email') {
-            $user = User::where('email', $request->email_or_phone)->first();
+        if ($validated['verify_by'] == 'email') {
+            $user = User::where('email', $validated['email_or_phone'])->first();
         } else {
-            $user = User::where('phone', $request->email_or_phone)->first();
+            $user = User::where('phone', $validated['email_or_phone'])->first();
         }
-
 
         if (!$user) {
             return response()->json([
                 'result' => false,
-                'message' => translate('User is not found')], 404);
+                'message' => translate('User is not found')
+            ], 404);
         }
 
         $user->verification_code = rand(100000, 999999);
         $user->save();
 
-        if ($request->verify_by == 'email') {
-            $user->notify(new AppEmailVerificationNotification());
-        } else {
-            $otpController = new OTPVerificationController();
-            $otpController->send_code($user);
+        try {
+            if ($validated['verify_by'] == 'email') {
+                $user->notify(new AppEmailVerificationNotification());
+            } else {
+                $otpController = new OTPVerificationController();
+                $otpController->send_code($user);
+            }
+        } catch (\Exception $e) {
+            \Log::error('Password reset code delivery failed: ' . $e->getMessage());
+
+            return response()->json([
+                'result' => false,
+                'message' => translate('Unable to send the reset code. Please check the mail or SMS settings and try again.')
+            ], 503);
         }
-
-
 
         return response()->json([
             'result' => true,

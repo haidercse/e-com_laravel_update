@@ -14,52 +14,54 @@ class InvoiceController extends Controller
     //download invoice
     public function invoice_download($id)
     {
-        if(Session::has('currency_code')){
+        if (Session::has('currency_code')) {
             $currency_code = Session::get('currency_code');
+        } else {
+            $defaultCurrency = Currency::find(get_setting('system_default_currency')) ?: Currency::first();
+            $currency_code = $defaultCurrency ? $defaultCurrency->code : 'BDT';
         }
-        else{
-            $currency_code = Currency::findOrFail(get_setting('system_default_currency'))->code;
-        }
-        $language_code = Session::get('locale', Config::get('app.locale'));
+        $language_code = Session::get('locale', Config::get('app.locale', 'en'));
 
-        if(Language::where('code', $language_code)->first()->rtl == 1){
+        $lang = Language::where('code', $language_code)->first();
+        if ($lang && $lang->rtl == 1) {
             $direction = 'rtl';
             $text_align = 'right';
             $not_text_align = 'left';
-        }else{
+        } else {
             $direction = 'ltr';
             $text_align = 'left';
             $not_text_align = 'right';            
         }
 
-        if($currency_code == 'BDT' || $language_code == 'bd'){
+        if ($currency_code == 'BDT' || $language_code == 'bd') {
             // bengali font
             $font_family = "'Hind Siliguri','sans-serif'";
-        }elseif($currency_code == 'KHR' || $language_code == 'kh'){
+        } elseif ($currency_code == 'KHR' || $language_code == 'kh') {
             // khmer font
             $font_family = "'Hanuman','sans-serif'";
-        }elseif($currency_code == 'AMD'){
+        } elseif ($currency_code == 'AMD') {
             // Armenia font
             $font_family = "'arnamu','sans-serif'";
-        }elseif($currency_code == 'ILS'){
+        } elseif ($currency_code == 'ILS') {
             // Israeli font
             $font_family = "'Varela Round','sans-serif'";
-        }elseif($currency_code == 'AED' || $currency_code == 'EGP' || $language_code == 'sa' || $currency_code == 'IQD' || $language_code == 'ir' || $language_code == 'om' || $currency_code == 'ROM'){
+        } elseif ($currency_code == 'AED' || $currency_code == 'EGP' || $language_code == 'sa' || $currency_code == 'IQD' || $language_code == 'ir' || $language_code == 'om' || $currency_code == 'ROM') {
             // middle east/arabic font
             $font_family = "'XBRiyaz','sans-serif'";
-        }else{
+        } else {
             // general for all
             $font_family = "'Roboto','sans-serif'";
         }
 
-        $order = Order::findOrFail($id);
-        return PDF::loadView('backend.invoices.invoice',[
+        $order = Order::with(['orderDetails', 'orderDetails.product'])->findOrFail($id);
+        return PDF::loadView('backend.invoices.invoice', [
             'order' => $order,
             'font_family' => $font_family,
             'direction' => $direction,
             'text_align' => $text_align,
             'not_text_align' => $not_text_align
         ], [], [])->download('order-'.$order->code.'.pdf');
+    }
         
     }
     

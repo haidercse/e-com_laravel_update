@@ -15,7 +15,8 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                 $refund_button = false;
                 $refund_label = "";
                 $refund_request_status = 99;
-                if (addon_is_activated('refund_request')) {
+                $hasRefundTable = \Illuminate\Support\Facades\Schema::hasTable('refund_requests');
+                if ($hasRefundTable && addon_is_activated('refund_request')) {
                     $refund_section = true;
                     $no_of_max_day = get_setting('refund_request_time');
                     $last_refund_date = $data->created_at->addDays($no_of_max_day);
@@ -36,7 +37,7 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                     } else if ($data->refund_request != null && $data->refund_request->refund_status == 1) {
                         $refund_label = "Approved";
                         $refund_request_status = $data->refund_request->refund_status;
-                    } else if ($data->product->refundable != 0) {
+                    } else if ($data->product && $data->product->refundable != 0) {
                         $refund_label = "N/A";
                     } else {
                         $refund_label = "Non-refundable";
@@ -44,18 +45,19 @@ class PurchaseHistoryItemsCollection extends ResourceCollection
                 }
                 return [
                     'id' => $data->id,
-                    'product_id' => $data->product->id,
-                    'product_name' => $data->product->name,
+                    'product_id' => $data->product ? $data->product->id : 0,
+                    'product_name' => $data->product ? $data->product->name : translate('Product Unavailable'),
+                    'product_thumbnail_image' => $data->product ? api_asset($data->product->thumbnail_img) : '',
                     'variation' => $data->variation,
                     'price' => format_price($data->price),
                     'tax' => format_price($data->tax),
                     'shipping_cost' => format_price($data->shipping_cost),
                     'coupon_discount' => format_price($data->coupon_discount),
                     'quantity' => (int)$data->quantity,
-                    'payment_status' => $data->payment_status,
-                    'payment_status_string' => ucwords(str_replace('_', ' ', $data->payment_status)),
-                    'delivery_status' => $data->delivery_status,
-                    'delivery_status_string' => $data->delivery_status == 'pending' ? "Order Placed" : ucwords(str_replace('_', ' ', $data->delivery_status)),
+                    'payment_status' => $data->payment_status ?: 'unpaid',
+                    'payment_status_string' => ucwords(str_replace('_', ' ', $data->payment_status ?: 'unpaid')),
+                    'delivery_status' => $data->delivery_status ?: 'pending',
+                    'delivery_status_string' => $data->delivery_status == 'pending' ? "Order Placed" : ucwords(str_replace('_', ' ', $data->delivery_status ?: 'pending')),
                     'refund_section' => $refund_section,
                     'refund_button' => $refund_button,
                     'refund_label' => $refund_label,

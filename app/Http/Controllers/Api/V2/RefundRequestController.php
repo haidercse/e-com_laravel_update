@@ -15,6 +15,14 @@ class RefundRequestController extends Controller
 
     public function get_list($id)
     {
+        if (!\Illuminate\Support\Facades\Schema::hasTable('refund_requests')) {
+            return response()->json([
+                'data' => [],
+                'success' => true,
+                'status' => 200
+            ]);
+        }
+
         $refunds = RefundRequest::where('user_id', $id)->latest()->paginate(10);
 
         return new RefundRequestCollection($refunds);

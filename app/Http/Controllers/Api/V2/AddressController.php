@@ -12,6 +12,9 @@ use App\Http\Resources\V2\CountriesCollection;
 use Illuminate\Http\Request;
 use App\Models\Cart;
 use App\Models\State;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class AddressController extends Controller
 {
@@ -22,15 +25,66 @@ class AddressController extends Controller
 
     public function createShippingAddress(Request $request)
     {
-        $address = new Address;
-        $address->user_id = $request->user_id;
-        $address->address = $request->address;
-        $address->country_id = $request->country_id;
-        $address->state_id = $request->state_id;
-        $address->city_id = $request->city_id;
-        $address->postal_code = $request->postal_code;
-        $address->phone = $request->phone;
-        $address->save();
+        $request->merge([
+            'country_name' => is_string($request->input('country_name'))
+                ? trim($request->input('country_name'))
+                : $request->input('country_name'),
+        ]);
+        $validated = $request->validate([
+            'country_name' => 'required|string|max:100',
+            'address' => 'required|string|max:255',
+            'state_id' => 'required|integer|exists:states,id',
+            'city_id' => 'required|integer|exists:cities,id',
+            'postal_code' => 'nullable|string|max:255',
+            'phone' => 'nullable|string|max:255',
+            'latitude' => 'nullable|numeric',
+            'longitude' => 'nullable|numeric',
+        ]);
+
+        DB::transaction(function () use ($validated, $request) {
+            $country = Country::where('status', 1)
+                ->whereRaw('LOWER(TRIM(name)) = ?', [Str::lower($validated['country_name'])])
+                ->orderBy('id')
+                ->first();
+
+            if (!$country) {
+                throw ValidationException::withMessages([
+                    'country_name' => translate('Choose an existing country with configured states and cities.'),
+                ]);
+            }
+
+            $stateBelongsToCountry = State::where('id', $validated['state_id'])
+                ->where('country_id', $country->id)
+                ->where('status', 1)
+                ->exists();
+            if (!$stateBelongsToCountry) {
+                throw ValidationException::withMessages([
+                    'state_id' => translate('The selected state does not belong to this country.'),
+                ]);
+            }
+
+            $cityBelongsToState = City::where('id', $validated['city_id'])
+                ->where('state_id', $validated['state_id'])
+                ->where('status', 1)
+                ->exists();
+            if (!$cityBelongsToState) {
+                throw ValidationException::withMessages([
+                    'city_id' => translate('The selected city does not belong to this state.'),
+                ]);
+            }
+
+            $address = new Address;
+            $address->user_id = $request->user()->id;
+            $address->address = $validated['address'];
+            $address->country_id = $country->id;
+            $address->state_id = $validated['state_id'];
+            $address->city_id = $validated['city_id'];
+            $address->postal_code = $validated['postal_code'] ?? null;
+            $address->phone = $validated['phone'] ?? null;
+            $address->latitude = $validated['latitude'] ?? null;
+            $address->longitude = $validated['longitude'] ?? null;
+            $address->save();
+        });
 
         return response()->json([
             'result' => true,

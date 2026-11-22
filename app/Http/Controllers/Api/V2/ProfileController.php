@@ -31,11 +31,25 @@ class ProfileController extends Controller
 
     public function update(Request $request)
     {
-        $user = User::find($request->id);
+        $userId = $request->id ?: (auth()->user() ? auth()->user()->id : null);
+        $user = User::find($userId);
 
-        $user->name = $request->name;
+        if (!$user) {
+            return response()->json([
+                'result' => false,
+                'message' => translate("User not found")
+            ], 404);
+        }
 
-        if ($request->password != "") {
+        if ($request->has('name') && $request->name != "") {
+            $user->name = $request->name;
+        }
+
+        if ($request->has('phone')) {
+            $user->phone = $request->phone;
+        }
+
+        if ($request->has('password') && $request->password != "") {
             $user->password = Hash::make($request->password);
         }
 
@@ -43,7 +57,15 @@ class ProfileController extends Controller
 
         return response()->json([
             'result' => true,
-            'message' => translate("Profile information updated")
+            'message' => translate("Profile information updated"),
+            'user' => [
+                'id' => $user->id,
+                'name' => $user->name,
+                'email' => $user->email,
+                'phone' => $user->phone,
+                'avatar' => $user->avatar,
+                'avatar_original' => api_asset($user->avatar_original),
+            ]
         ]);
     }
 

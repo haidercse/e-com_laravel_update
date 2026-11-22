@@ -57,7 +57,8 @@ async function signup(details) {
       password: details.password,
       register_by: 'email',
     });
-    if (!data?.result) throw new Error(data?.message || 'Unable to create your account.');
+    if (!data?.result || !data?.access_token) throw new Error(data?.message || 'Unable to create your account.');
+    persist(data.user, data.access_token);
     return data;
   } catch (error) {
     state.error = errorMessage(error);

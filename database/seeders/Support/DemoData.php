@@ -322,6 +322,35 @@ class DemoData
         'ebooks-software' => ['E-books & Software', ['ebooks' => 'E-books', 'software' => 'Software']],
     ];
 
+    // Third level (sub-sub categories), keyed by their sub category.
+    private const SUB_SUB_CATEGORIES = [
+        'smartphones' => ['android-phones' => 'Android Phones', 'iphones' => 'iPhones'],
+        'phone-accessories' => ['power-banks' => 'Power Banks', 'chargers-adapters' => 'Chargers & Adapters'],
+        'laptops' => ['windows-laptops' => 'Windows Laptops', 'macbooks' => 'MacBooks'],
+        'headphones' => ['over-ear-headphones' => 'Over-ear Headphones', 'earbuds' => 'Wireless Earbuds'],
+        'kitchen-appliances' => ['air-fryers' => 'Air Fryers', 'kettles-blenders' => 'Kettles & Blenders', 'rice-cookers' => 'Rice Cookers'],
+        'shirts' => ['formal-shirts' => 'Formal Shirts', 'casual-shirts' => 'Casual Shirts'],
+        'shoes' => ['formal-shoes' => 'Formal Shoes', 'sneakers' => 'Sneakers'],
+        'sarees' => ['jamdani-sarees' => 'Jamdani Sarees', 'cotton-sarees' => 'Cotton Sarees'],
+        'skin-care' => ['face-wash' => 'Face Wash', 'moisturisers-sunscreen' => 'Moisturisers & Sunscreen'],
+        'bedding' => ['bed-sheets' => 'Bed Sheets', 'pillows' => 'Pillows'],
+    ];
+
+    // Products that sit in a sub-sub category (by product slug).
+    private const PRODUCT_LEAF_CATEGORY = [
+        'samsung-galaxy-a55-5g' => 'android-phones', 'xiaomi-redmi-note-13-pro' => 'android-phones', 'apple-iphone-15' => 'iphones',
+        'walton-primo-r10' => 'android-phones', 'realme-12-pro-5g' => 'android-phones', 'oppo-reno-11-f-5g' => 'android-phones',
+        'anker-powercore-10000mah-power-bank' => 'power-banks', 'baseus-65w-gan-fast-charger' => 'chargers-adapters', 'samsung-25w-usb-c-adapter' => 'chargers-adapters',
+        'hp-15s-ryzen-5-laptop' => 'windows-laptops', 'lenovo-ideapad-slim-3-core-i5' => 'windows-laptops', 'asus-vivobook-15-core-i3' => 'windows-laptops', 'apple-macbook-air-m2' => 'macbooks',
+        'sony-wh-1000xm5-headphones' => 'over-ear-headphones', 'jbl-tune-520bt-headphones' => 'over-ear-headphones', 'xiaomi-redmi-buds-5' => 'earbuds',
+        'philips-air-fryer-hd9200' => 'air-fryers', 'miyako-electric-kettle-18l' => 'kettles-blenders', 'walton-blender-wbl-15' => 'kettles-blenders', 'vision-rice-cooker-28l' => 'rice-cookers',
+        'yellow-slim-fit-oxford-shirt' => 'formal-shirts', 'cats-eye-casual-check-shirt' => 'casual-shirts', 'aarong-cotton-formal-shirt' => 'formal-shirts',
+        'bata-leather-formal-shoe' => 'formal-shoes', 'apex-running-sneaker' => 'sneakers', 'adidas-runfalcon-30' => 'sneakers',
+        'aarong-dhakai-jamdani-saree' => 'jamdani-sarees', 'tangail-handloom-saree' => 'cotton-sarees',
+        'ponds-bright-beauty-face-wash-100g' => 'face-wash', 'nivea-soft-moisturising-cream-200ml' => 'moisturisers-sunscreen', 'lakme-sun-expert-spf-50-lotion' => 'moisturisers-sunscreen',
+        'cotton-bed-sheet-set-king-size' => 'bed-sheets', 'soft-fibre-pillow-pair' => 'pillows',
+    ];
+
     private const BRANDS = [
         'samsung' => 'Samsung', 'xiaomi' => 'Xiaomi', 'apple' => 'Apple', 'walton' => 'Walton', 'realme' => 'realme',
         'oppo' => 'OPPO', 'anker' => 'Anker', 'baseus' => 'Baseus', 'hp' => 'HP', 'lenovo' => 'Lenovo', 'asus' => 'ASUS',
@@ -342,6 +371,11 @@ class DemoData
         foreach (self::CATEGORIES as $slug => [, $children]) {
             foreach ($children as $childSlug => $childName) {
                 $this->addCategory($childSlug, $childName, $this->categoryIds[$slug], 1, 0, $stamp, $slug === 'ebooks-software');
+            }
+        }
+        foreach (self::SUB_SUB_CATEGORIES as $parentSlug => $children) {
+            foreach ($children as $childSlug => $childName) {
+                $this->addCategory($childSlug, $childName, $this->categoryIds[$parentSlug], 2, 0, $stamp, false);
             }
         }
 
@@ -384,7 +418,8 @@ class DemoData
         $id = $this->nextId('categories');
         $this->categoryIds[$slug] = $id;
         $this->add('categories', [
-            'id' => $id, 'parent_id' => $parentId, 'level' => $level, 'name' => $name, 'order_level' => $order,
+            // Higher order_level is listed first, so the first category gets the highest.
+            'id' => $id, 'parent_id' => $parentId, 'level' => $level, 'name' => $name, 'order_level' => $level === 0 ? 100 - $order : 0,
             'commision_rate' => 0, 'banner' => (string) $this->image("category-{$slug}", 200, 200, $name),
             'icon' => (string) $this->image("category-{$slug}-icon", 32, 32, $name, '', 1, 'png'),
             'featured' => $level === 0 ? 1 : 0, 'top' => $level === 0 && $order < 10 ? 1 : 0, 'digital' => $digital ? 1 : 0,
@@ -485,7 +520,10 @@ class DemoData
             $id = $index + 1;
             $slug = Str::slug($name);
             $created = $this->at(160 - $index * 2);
-            $categoryName = $this->categoryName($categorySlug);
+            // $categorySlug stays the sub category for the tax/unit rules below;
+            // the product itself may sit one level deeper.
+            $leafSlug = self::PRODUCT_LEAF_CATEGORY[$slug] ?? $categorySlug;
+            $categoryName = $this->categoryName($leafSlug);
 
             $thumb = $this->image("product-{$slug}-thumb", 300, 300, $name, $categoryName, $ownerId);
             $photos = [
@@ -507,7 +545,7 @@ class DemoData
                 'name' => $name,
                 'added_by' => $ownerId === 1 ? 'admin' : 'seller',
                 'user_id' => $ownerId,
-                'category_id' => $this->categoryIds[$categorySlug],
+                'category_id' => $this->categoryIds[$leafSlug],
                 'brand_id' => $brandSlug ? $this->brandIds[$brandSlug] : null,
                 'photos' => implode(',', $photos),
                 'thumbnail_img' => (string) $thumb,
@@ -645,7 +683,22 @@ class DemoData
                 return $children[$slug];
             }
         }
+        foreach (self::SUB_SUB_CATEGORIES as $children) {
+            if (isset($children[$slug])) {
+                return $children[$slug];
+            }
+        }
         return '';
+    }
+
+    /** The category and every category below it (for "products in this category" rules). */
+    private function categoryWithDescendants(string $slug): array
+    {
+        $ids = [$this->categoryIds[$slug]];
+        foreach (self::SUB_SUB_CATEGORIES[$slug] ?? [] as $childSlug => $name) {
+            $ids[] = $this->categoryIds[$childSlug];
+        }
+        return $ids;
     }
 
     private function describe(string $name, string $category): string
@@ -693,7 +746,7 @@ class DemoData
             ]);
             $this->add('flash_deal_translations', ['id' => $id, 'flash_deal_id' => $id, 'title' => $title, 'lang' => 'en', 'created_at' => $stamp, 'updated_at' => $stamp]);
 
-            $categoryIds = array_map(fn ($slug) => $this->categoryIds[$slug], $categories);
+            $categoryIds = array_merge(...array_map(fn ($slug) => $this->categoryWithDescendants($slug), $categories));
             foreach ($this->products as $productId => $product) {
                 if (in_array($product['category_id'], $categoryIds) && $product['published'] && $product['approved']) {
                     $this->add('flash_deal_products', [
@@ -1259,9 +1312,9 @@ class DemoData
             'system_logo_black' => (string) $headerLogo,
             'site_icon' => (string) $this->image('site-icon', 32, 32, 'FlixShop', '', 1, 'png'),
             'home_slider_images' => json_encode(array_map('strval', $slides)),
-            'home_slider_links' => json_encode(['/flash-deal/mega-electronics-week', '/categories/' . $this->categoryIds['mens-fashion'], '/categories/' . $this->categoryIds['grocery-food']]),
+            'home_slider_links' => json_encode(['/flash-deal/mega-electronics-week', '/category/mens-fashion', '/category/grocery-food']),
             'home_banner1_images' => json_encode(array_map('strval', $banners1)),
-            'home_banner1_links' => json_encode(['/categories/' . $this->categoryIds['smartphones'], '/categories/' . $this->categoryIds['home-appliances']]),
+            'home_banner1_links' => json_encode(['/category/smartphones', '/category/home-appliances']),
             'home_banner2_images' => json_encode(array_map('strval', $banners2)),
             'home_banner2_links' => json_encode(['/policies/support', '/policies/support', '/returnpolicy']),
             'home_categories' => json_encode(array_map('strval', array_slice(array_values($this->categoryIds), 0, 6))),

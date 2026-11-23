@@ -1,7 +1,7 @@
 <script setup>
 import { onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
-import api, { extractList } from '../services/api';
+import CategoryAccordion from '../components/CategoryAccordion.vue';
 import { useCart } from '../services/cart';
 import { useI18n } from '../services/i18n';
 import { useAuth } from '../services/auth';
@@ -19,9 +19,6 @@ const menuOpen = ref(false);
 const searchQuery = ref('');
 const suggestions = ref([]);
 const suggestionsOpen = ref(false);
-const menuCategories = ref([]);
-const menuCategoriesError = ref('');
-const menuCategoriesLoaded = ref(false);
 
 onMounted(() => {
   cart.refresh().catch(() => {});
@@ -58,9 +55,9 @@ function loadSuggestions() {
 function chooseSuggestion(item) {
   searchQuery.value = item.query || '';
   suggestionsOpen.value = false;
-  if (item.type === 'product') router.push({ name: 'product', params: { id: item.id } });
-  else if (item.type === 'brand') router.push({ name: 'brand-products', params: { id: item.id } });
-  else if (item.type === 'shop') router.push({ name: 'shop', params: { id: item.id } });
+  if (item.type === 'product') router.push({ name: 'product-by-id', params: { id: item.id } });
+  else if (item.type === 'brand') router.push({ name: 'brand-by-id', params: { id: item.id } });
+  else if (item.type === 'shop') router.push({ name: 'shop-by-id', params: { id: item.id } });
   else router.push({ name: 'search', query: { q: item.query || '' } });
 }
 
@@ -69,22 +66,10 @@ function openCart() {
   cartOpen.value = true;
 }
 
-async function toggleMenu() {
+// The drawer's category menu loads the shared category tree itself.
+function toggleMenu() {
   cartOpen.value = false;
   menuOpen.value = !menuOpen.value;
-
-  if (!menuOpen.value || menuCategoriesLoaded.value) {
-    return;
-  }
-
-  try {
-    const response = await api.get('/categories');
-    menuCategories.value = extractList(response.data);
-    menuCategoriesLoaded.value = true;
-    menuCategoriesError.value = '';
-  } catch (error) {
-    menuCategoriesError.value = error.response?.data?.message || error.message;
-  }
 }
 </script>
 
@@ -384,17 +369,7 @@ async function toggleMenu() {
           </RouterLink>
           <div class="mt-2 border-t border-gray-100 pt-2">
             <p class="px-3 py-2 text-xs font-bold uppercase tracking-wide text-muted">{{ t('menu.featuredCategories') }}</p>
-            <p v-if="menuCategoriesError" class="px-3 py-2 text-xs text-red-700" role="alert">{{ menuCategoriesError }}</p>
-            <RouterLink
-              v-for="category in menuCategories"
-              :key="category.id"
-              :to="{ name: 'category', params: { id: category.id } }"
-              class="block rounded-lg px-3 py-2.5 text-sm text-muted hover:bg-brand-tint hover:text-brand"
-              @click="menuOpen = false"
-            >
-              {{ category.name || category.title || t('menu.featuredCategories') }}
-            </RouterLink>
-            <p v-if="menuCategoriesLoaded && !menuCategories.length" class="px-3 py-2 text-xs text-muted">{{ t('home.noCategories') }}</p>
+            <CategoryAccordion @navigate="menuOpen = false" />
           </div>
           <RouterLink to="/deals" class="flex items-center gap-3 rounded-lg px-3 py-3 font-semibold text-ink hover:bg-brand-tint" @click="menuOpen = false">
             <span class="grid h-9 w-9 place-items-center rounded-lg bg-brand-tint text-brand">%</span> {{ t('menu.deals') }}

@@ -32,6 +32,7 @@ class DatabaseSeeder extends Seeder
             StatesTableSeeder::class,
             CitiesTableSeeder::class,
             CityTranslationsTableSeeder::class,
+            LocationsDemoSeeder::class,
             ColorsTableSeeder::class,
             TranslationsTableSeeder::class,
             AppTranslationsTableSeeder::class,

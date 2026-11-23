@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router';
 import { useCart } from '../services/cart';
 import { useCompare } from '../services/compare';
 import { catalogApi } from '../services/endpoints';
+import { productRoute } from '../services/products';
 
 // frontend/view_compare.blade.php
 const compare = useCompare();
@@ -56,7 +57,7 @@ const rows = [
           <tr class="border-b border-gray-100">
             <th class="w-36 p-4 font-semibold text-muted" scope="col"><span class="sr-only">Detail</span></th>
             <th v-for="product in products" :key="product.id" class="p-4 align-top" scope="col">
-              <RouterLink :to="{ name: 'product', params: { id: product.id } }">
+              <RouterLink :to="productRoute(product)">
                 <img :src="product.thumbnail_image || product.photos?.[0]?.path" :alt="product.name" class="mx-auto h-32 w-32 rounded-lg bg-gray-50 object-contain" />
                 <span class="mt-3 line-clamp-2 block font-semibold text-ink hover:text-brand">{{ product.name }}</span>
               </RouterLink>
@@ -73,7 +74,7 @@ const rows = [
             <td v-for="product in products" :key="product.id" class="p-4">
               <div class="flex flex-col gap-2">
                 <button v-if="!product.choice_options?.length && !product.colors?.length" class="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:bg-brand-hover" type="button" @click="cart.add(product)">Add to cart</button>
-                <RouterLink v-else :to="{ name: 'product', params: { id: product.id } }" class="rounded-full bg-brand px-4 py-2 text-center text-sm font-semibold text-white hover:bg-brand-hover">Choose options</RouterLink>
+                <RouterLink v-else :to="productRoute(product)" class="rounded-full bg-brand px-4 py-2 text-center text-sm font-semibold text-white hover:bg-brand-hover">Choose options</RouterLink>
                 <button class="text-sm text-muted underline hover:text-brand" type="button" @click="compare.remove(product.id)">Remove</button>
               </div>
             </td>

@@ -14,6 +14,7 @@ class CategoryCollection extends ResourceCollection
                 return [
                     'id' => $data->id,
                     'name' => $data->getTranslation('name'),
+                    'slug' => $data->slug,
                     'banner' => api_asset($data->banner),
                     'icon' => api_asset($data->icon),
                     'number_of_children' => CategoryUtility::get_immediate_children_count($data->id),

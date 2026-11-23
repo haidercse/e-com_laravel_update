@@ -73,7 +73,7 @@ class StorefrontController extends Controller
                     'min_buy' => isset($details['min_buy']) ? format_price(convert_price($details['min_buy'])) : null,
                     'max_discount' => isset($details['max_discount']) ? format_price(convert_price($details['max_discount'])) : null,
                     'end_date' => date('d-m-Y', $coupon->end_date),
-                    'shop' => $shop ? ['id' => $shop->id, 'name' => $shop->name] : null,
+                    'shop' => $shop ? ['id' => $shop->id, 'name' => $shop->name, 'slug' => $shop->slug] : null,
                 ];
             }),
             'meta' => $this->meta($coupons),

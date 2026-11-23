@@ -38,7 +38,7 @@ onMounted(async () => {
       <RouterLink
         v-for="category in categories"
         :key="category.id"
-        :to="{ name: 'category', params: { id: category.id } }"
+        :to="{ name: 'category', params: { slug: category.slug } }"
         class="flex min-h-28 items-end rounded-xl bg-white p-4 shadow-card transition-transform active:scale-95"
       >
         <span class="font-semibold text-ink">{{ category.name || category.title || t('categories.heading') }}</span>

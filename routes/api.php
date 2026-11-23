@@ -52,6 +52,7 @@ Route::group(['prefix' => 'v2', 'middleware' => ['app_language']], function() {
     Route::get('categories/featured', 'Api\V2\CategoryController@featured');
     Route::get('categories/home', 'Api\V2\CategoryController@home');
     Route::get('categories/top', 'Api\V2\CategoryController@top');
+    Route::get('categories/tree', 'Api\V2\CategoryController@tree');
     Route::apiResource('categories', 'Api\V2\CategoryController')->only('index');
     Route::get('sub-categories/{id}', 'Api\V2\SubCategoryController@index')->name('subCategories.index');
 

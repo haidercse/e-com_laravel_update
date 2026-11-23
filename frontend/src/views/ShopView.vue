@@ -1,13 +1,15 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import ProductCard from '../components/ProductCard.vue';
 import ProductSkeleton from '../components/ProductSkeleton.vue';
 import { catalogApi } from '../services/endpoints';
 import { useCart } from '../services/cart';
+import { shopRoute } from '../services/products';
 
 const route = useRoute();
+const router = useRouter();
 const cart = useCart();
 const shops = ref([]);
 const products = ref([]);
@@ -17,7 +19,9 @@ const shopLists = ref({ all: [], top: [], featured: [], new: [] });
 const activeProducts = ref('all');
 const loading = ref(true);
 const error = ref('');
-const shopId = computed(() => route.params.id);
+// /shop/<slug>, or an old /sellers/<id> link (replaced by the slug URL once loaded).
+// The shop APIs accept either. Empty on the /sellers list page.
+const shopId = computed(() => String(route.params.slug || route.params.id || ''));
 useHead({ title: computed(() => shop.value?.name ? `${shop.value.name} — FlixShop` : 'Shops — FlixShop') });
 
 function listOf(payload) { return payload?.data?.data || payload?.data || []; }
@@ -39,6 +43,9 @@ async function load() {
       shopLists.value = { all: listOf(items.data), top: listOf(top.data), featured: listOf(featured.data), new: listOf(newest.data) };
       products.value = shopLists.value[activeProducts.value];
       shopBrands.value = listOf(brandResponse.data);
+      if (route.name === 'shop-by-id' && shop.value?.slug) {
+        router.replace({ name: 'shop', params: { slug: shop.value.slug }, query: route.query });
+      }
     } else {
       const { data } = await catalogApi.shops();
       shops.value = listOf(data);
@@ -51,7 +58,11 @@ function showProducts(type) {
   products.value = shopLists.value[type] || [];
 }
 onMounted(load);
-watch(shopId, load);
+watch(shopId, (key) => {
+  // Swapping /sellers/1 for /shop/gadget-haat shows the same shop: no reload.
+  if (key && shop.value && (key === shop.value.slug || key === String(shop.value.id))) return;
+  load();
+});
 </script>
 
 <template>
@@ -63,7 +74,7 @@ watch(shopId, load);
     <div v-else-if="loading" class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5"><ProductSkeleton v-for="item in 10" :key="item" /></div>
     <div v-else-if="shopId" class="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"><ProductCard v-for="item in products" :key="item.id" :product="item" @add-to-cart="cart.add" /><p v-if="!products.length" class="col-span-full rounded-xl bg-white p-8 text-center text-sm text-muted">This shop has no published products.</p></div>
     <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <RouterLink v-for="item in shops" :key="item.id" :to="{ name: 'shop', params: { id: item.id } }" class="group flex items-center gap-4 rounded-xl bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"><img :src="item.logo" :alt="item.name" class="h-16 w-16 rounded-full bg-gray-50 object-contain p-2"/><div class="min-w-0 flex-1"><h2 class="truncate text-lg font-bold text-ink group-hover:text-brand">{{ item.name }}</h2><span class="mt-1 inline-flex text-sm font-semibold text-brand">Visit shop →</span></div></RouterLink>
+      <RouterLink v-for="item in shops" :key="item.id" :to="shopRoute(item)" class="group flex items-center gap-4 rounded-xl bg-white p-5 shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"><img :src="item.logo" :alt="item.name" class="h-16 w-16 rounded-full bg-gray-50 object-contain p-2"/><div class="min-w-0 flex-1"><h2 class="truncate text-lg font-bold text-ink group-hover:text-brand">{{ item.name }}</h2><span class="mt-1 inline-flex text-sm font-semibold text-brand">Visit shop →</span></div></RouterLink>
       <p v-if="!shops.length" class="col-span-full rounded-xl bg-white p-8 text-center text-sm text-muted">No shops found.</p>
     </div>
   </section>

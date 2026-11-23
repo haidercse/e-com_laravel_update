@@ -83,13 +83,14 @@ Route::get('/customer-packages', 'HomeController@premium_package_index')->name('
 Route::view('/search', 'frontend.vue-storefront')->name('search');
 Route::get('/search?keyword={search}', 'SearchController@index')->name('suggestion.search');
 Route::post('/ajax-search', 'SearchController@ajax_search')->name('search.ajax');
-Route::get('/category/{category_slug}', 'SearchController@listingByCategory')->name('products.category');
-Route::get('/brand/{brand_slug}', 'SearchController@listingByBrand')->name('products.brand');
+Route::view('/category/{category_slug}', 'frontend.vue-storefront')->name('products.category');
+Route::view('/brand/{brand_slug}', 'frontend.vue-storefront')->name('products.brand');
 
-Route::get('/product/{slug}', 'HomeController@product')->name('product');
+Route::view('/product/{slug}', 'frontend.vue-storefront')->name('product');
 Route::post('/product/variant_price', 'HomeController@variant_price')->name('products.variant_price');
-Route::get('/shop/{slug}', 'HomeController@shop')->name('shop.visit');
-Route::get('/shop/{slug}/{type}', 'HomeController@filter_shop')->name('shop.visit.type');
+Route::view('/shop/{slug}', 'frontend.vue-storefront')->name('shop.visit');
+// The Vue shop page has its own tabs (top selling, featured, new), so the old tab URLs open the shop.
+Route::get('/shop/{slug}/{type}', fn ($slug) => redirect('/shop/' . rawurlencode($slug)))->name('shop.visit.type');
 
 Route::view('/cart', 'frontend.vue-storefront')->name('cart');
 Route::post('/cart/show-cart-modal', 'CartController@showCartModal')->name('cart.showCartModal');
@@ -371,9 +372,11 @@ Route::view('/blog/{slug}', 'frontend.vue-storefront')->name('blog.details');
 Route::get('/mobile-page/{slug}', 'PageController@mobile_custom_page')->name('mobile.custom-pages');
 
 //Custom page
+// Old id-based category links; the Vue router redirects them to /category/{slug}.
 Route::view('/categories/{id}', 'frontend.vue-storefront');
 Route::view('/products/{id}', 'frontend.vue-storefront');
 Route::view('/account', 'frontend.vue-storefront');
+// Old id links; the Vue router swaps them for /shop/{slug} and /brand/{slug}.
 Route::view('/sellers/{id}', 'frontend.vue-storefront');
 Route::view('/brands/{id}', 'frontend.vue-storefront');
 Route::view('/deals', 'frontend.vue-storefront');

@@ -32,7 +32,7 @@ class ShopController extends Controller
 
     public function info($id)
     {
-        return new ShopDetailsCollection(Shop::where('id', $id)->get());
+        return new ShopDetailsCollection(collect([$this->resolveShop($id)]));
     }
 
     public function shopOfUser($id)
@@ -42,13 +42,13 @@ class ShopController extends Controller
 
     public function allProducts($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
         return new ProductCollection(Product::where('user_id', $shop->user_id)->where('published',1)->latest()->paginate(10));
     }
 
     public function topSellingProducts($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
         
         return Cache::remember("app.top_selling_products-$id", 86400, function () use ($shop){
             return new ProductMiniCollection(Product::where('user_id', $shop->user_id)->where('published',1)->orderBy('num_of_sale', 'desc')->limit(10)->get());
@@ -57,7 +57,7 @@ class ShopController extends Controller
 
     public function featuredProducts($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
 
         return Cache::remember("app.featured_products-$id", 86400, function () use ($shop){
             return new ProductMiniCollection(Product::where(['user_id' => $shop->user_id, 'featured' => 1])->where('published',1)->latest()->limit(10)->get());
@@ -66,7 +66,7 @@ class ShopController extends Controller
 
     public function newProducts($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
 
         return Cache::remember("app.new_products-$id", 86400, function () use ($shop){
             return new ProductMiniCollection(Product::where('user_id', $shop->user_id)->where('published',1)->orderBy('created_at', 'desc')->limit(10)->get());
@@ -75,7 +75,7 @@ class ShopController extends Controller
 
     public function brands($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
         $brandIds = Product::where('user_id', $shop->user_id)
             ->where('published', 1)
             ->whereNotNull('brand_id')

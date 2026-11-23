@@ -13,6 +13,7 @@ class ProductCollection extends ResourceCollection
                 return [
                     'id' => $data->id,
                     'name' => $data->getTranslation('name'),
+                    'slug' => $data->slug,
                     'photos' => explode(',', $data->photos),
                     'thumbnail_image' => api_asset($data->thumbnail_img),
                     'base_price' => (double) home_base_price($data, false),

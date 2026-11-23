@@ -6,6 +6,7 @@ import api, { extractList } from '../services/api';
 import { useAuth } from '../services/auth';
 import { useCart } from '../services/cart';
 import { authApi, catalogApi, customerApi, gatewayApi, commerceApi } from '../services/endpoints';
+import { productRoute } from '../services/products';
 
 const auth = useAuth();
 const route = useRoute();
@@ -62,6 +63,8 @@ useHead({ title: computed(() => `${user.value ? 'My account' : 'Sign in'} — Fl
 onMounted(async () => {
   if (typeof route.query.section === 'string') section.value = route.query.section;
   if (!localStorage.getItem('ecom_access_token')) return;
+  // Show the loading state (not "No orders found") until the first response arrives.
+  ordersLoading.value = true;
   try {
     if (!user.value) {
       await auth.loadUser().catch(() => {});
@@ -82,7 +85,10 @@ async function downloadInvoice(order) {
     const link = document.createElement('a');
     link.href = url;
     link.download = `order-${order.code || order.id}.pdf`;
+    // Firefox only follows download links that are in the document.
+    document.body.appendChild(link);
     link.click();
+    link.remove();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   } catch {
     notice.value = 'The invoice could not be downloaded. Please try again.';
@@ -117,8 +123,10 @@ async function loadAccountData() {
   if (!id) return;
   profileName.value = user.value?.name || '';
   profilePhone.value = user.value?.phone || '';
-  const countryResult = await customerApi.countries().catch(() => null);
-  countries.value = countryResult ? safeList(countryResult.data) : [];
+  // Countries are only needed by the address form, so they load alongside the rest.
+  customerApi.countries()
+    .then(({ data }) => { countries.value = safeList(data); })
+    .catch(() => { countries.value = []; });
   const results = await Promise.allSettled([
     loadOrders(),
     api.get(`/user/shipping/address/${encodeURIComponent(id)}`),
@@ -185,6 +193,8 @@ async function loadStates() {
 }
 
 function onCountryInput() {
+  // Typing shows the suggestions again (e.g. after a country was already chosen).
+  countrySuggestionsOpen.value = true;
   const countryName = addressForm.value.country_name.trim().toLowerCase();
   const country = countries.value.find((item) => String(item.name || '').trim().toLowerCase() === countryName);
   addressForm.value.country_id = country ? String(country.id) : '';
@@ -903,7 +913,7 @@ function money(value) {
           <div v-if="wishlist.length" class="mt-4 divide-y divide-gray-100">
             <article v-for="entry in wishlist" :key="entry.id" class="flex items-center gap-4 py-3">
               <img :src="entry.product?.thumbnail_image" :alt="entry.product?.name" class="h-16 w-16 rounded-lg bg-gray-50 object-contain" />
-              <div class="min-w-0 flex-1"><RouterLink :to="`/products/${entry.product?.id}`" class="font-semibold text-ink hover:text-brand">{{ entry.product?.name }}</RouterLink><p class="mt-1 text-sm text-muted">{{ entry.product?.base_price }}</p></div>
+              <div class="min-w-0 flex-1"><RouterLink :to="productRoute(entry.product)" class="font-semibold text-ink hover:text-brand">{{ entry.product?.name }}</RouterLink><p class="mt-1 text-sm text-muted">{{ entry.product?.base_price }}</p></div>
               <button class="text-xs font-semibold text-red-600" type="button" @click="removeSaved(entry)">Remove</button>
             </article>
           </div>

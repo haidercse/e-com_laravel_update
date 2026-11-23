@@ -54,6 +54,7 @@ class ProductDetailCollection extends ResourceCollection
                     $brand = [
                         'id'=> $data->brand->id,
                         'name'=> $data->brand->getTranslation('name'),
+                        'slug'=> $data->brand->slug,
                         'logo'=> api_asset($data->brand->logo),
                     ];
                 }
@@ -62,9 +63,11 @@ class ProductDetailCollection extends ResourceCollection
                 return [
                     'id' => (integer)$data->id,
                     'name' => $data->getTranslation('name'),
+                    'slug' => $data->slug,
                     'added_by' => $data->added_by,
                     'seller_id' => $data->user->id,
                     'shop_id' => $data->added_by == 'admin' ? 0 : $data->user->shop->id,
+                    'shop_slug' => $data->added_by == 'admin' ? null : $data->user->shop->slug,
                     'shop_name' => $data->added_by == 'admin' ? translate('In House Product') : $data->user->shop->name,
                     'shop_logo' => $data->added_by == 'admin' ? api_asset(get_setting('header_logo')) : api_asset($data->user->shop->logo),
                     'photos' => $photos,

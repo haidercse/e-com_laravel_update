@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import { RouterLink } from 'vue-router';
 import { resolveAssetUrl } from '../services/api';
 import { useI18n } from '../services/i18n';
+import { productRoute } from '../services/products';
 
 const { t } = useI18n();
 
@@ -85,7 +86,7 @@ function priceLabel(value, formattedValue) {
 
 <template>
   <article class="group relative overflow-hidden rounded-xl border border-gray-100 bg-white shadow-card transition duration-200 hover:-translate-y-1 hover:shadow-lg active:scale-[0.98]">
-    <RouterLink :to="{ name: 'product', params: { id: product.id } }" class="block">
+    <RouterLink :to="productRoute(product)" class="block">
       <div class="relative aspect-[4/3] overflow-hidden bg-gray-50 sm:aspect-square">
         <img v-if="image" :src="image" :alt="name" class="h-full w-full object-contain p-3 transition-transform duration-300 group-hover:scale-105 sm:p-5" loading="lazy" />
         <div v-else class="flex h-full items-center justify-center bg-gradient-to-br from-brand-tint to-gray-100">

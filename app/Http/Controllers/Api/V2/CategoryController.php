@@ -21,6 +21,31 @@ class CategoryController extends Controller
         });
     }
 
+    // Whole category tree (category > sub > sub-sub) in one response, for the
+    // storefront's category menu. One query; the tree is built in PHP.
+    public function tree()
+    {
+        $tree = Cache::remember('app.category_tree', 86400, function () {
+            $categories = Category::orderBy('order_level', 'desc')->orderBy('name')->get();
+            $byParent = $categories->groupBy('parent_id');
+
+            $build = function ($parentId) use (&$build, $byParent) {
+                return ($byParent[$parentId] ?? collect())->map(fn ($category) => [
+                    'id' => $category->id,
+                    'name' => $category->getTranslation('name'),
+                    'slug' => $category->slug,
+                    'icon' => api_asset($category->icon),
+                    'banner' => api_asset($category->banner),
+                    'children' => $build($category->id),
+                ])->values()->all();
+            };
+
+            return $build(0);
+        });
+
+        return response()->json(['data' => $tree, 'success' => true, 'status' => 200]);
+    }
+
     public function featured()
     {
         return Cache::remember('app.featured_categories', 86400, function(){

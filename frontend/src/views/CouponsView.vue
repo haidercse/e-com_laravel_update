@@ -3,7 +3,7 @@ import { onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
 import { catalogApi } from '../services/endpoints';
-import { errorText, listOf } from '../services/products';
+import { errorText, listOf, shopRoute } from '../services/products';
 
 // frontend/coupons.blade.php
 const coupons = ref([]);
@@ -50,7 +50,7 @@ onMounted(async () => {
       <article v-for="coupon in coupons" v-else :key="coupon.id" class="flex flex-col rounded-xl border-2 border-dashed border-brand/40 bg-white p-5 shadow-card">
         <p class="text-3xl font-extrabold text-brand">{{ coupon.discount_string }} <span class="text-base font-semibold text-ink">off</span></p>
         <p class="mt-1 text-sm text-muted">
-          <template v-if="coupon.shop">At <RouterLink :to="{ name: 'shop', params: { id: coupon.shop.id } }" class="font-semibold text-brand">{{ coupon.shop.name }}</RouterLink></template>
+          <template v-if="coupon.shop">At <RouterLink :to="shopRoute(coupon.shop)" class="font-semibold text-brand">{{ coupon.shop.name }}</RouterLink></template>
           <template v-else>On {{ coupon.type === 'product_base' ? 'selected products' : 'your whole cart' }}</template>
         </p>
         <ul class="mt-2 space-y-0.5 text-xs text-muted">

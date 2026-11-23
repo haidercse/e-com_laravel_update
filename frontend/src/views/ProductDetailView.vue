@@ -1,16 +1,19 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
-import { useRoute } from 'vue-router';
+import { useRoute, useRouter } from 'vue-router';
 import api, { resolveAssetUrl } from '../services/api';
 import ProductGrid from '../components/ProductGrid.vue';
 import { useCart } from '../services/cart';
 import { useCompare } from '../services/compare';
 import { catalogApi, customerApi } from '../services/endpoints';
 import { useI18n } from '../services/i18n';
-import { listOf } from '../services/products';
+import { brandRoute, listOf, shopRoute } from '../services/products';
 
 const route = useRoute();
+const router = useRouter();
+// /product/:slug, or an old /products/:id link (replaced by the slug URL once loaded).
+const productKey = computed(() => String(route.params.slug || route.params.id || ''));
 const product = ref(null);
 const loading = ref(true);
 const error = ref('');
@@ -37,6 +40,22 @@ const gallery = computed(() => {
   return [...new Set(paths)];
 });
 const image = computed(() => activePhoto.value || gallery.value[0] || resolveAssetUrl(product.value?.thumbnail_img_url || product.value?.image));
+
+// Hover zoom: the main image scales up around the mouse pointer. Mouse only;
+// touch screens have no hover.
+const zoom = ref({ active: false, x: 50, y: 50 });
+function onZoomMove(event) {
+  if (event.pointerType !== 'mouse') return;
+  const box = event.currentTarget.getBoundingClientRect();
+  zoom.value = {
+    active: true,
+    x: Math.min(100, Math.max(0, ((event.clientX - box.left) / box.width) * 100)),
+    y: Math.min(100, Math.max(0, ((event.clientY - box.top) / box.height) * 100)),
+  };
+}
+function onZoomLeave() {
+  zoom.value = { ...zoom.value, active: false };
+}
 const description = computed(() => product.value?.description || t('detail.fallback'));
 // Descriptions are HTML from the admin/seller editor. Render the formatting but
 // drop scripts, embeds and inline event handlers sellers could slip in.
@@ -62,9 +81,15 @@ async function loadProduct() {
   error.value = '';
   reviews.value = [];
   try {
-    const response = await api.get(`/products/${encodeURIComponent(route.params.id)}`);
+    const response = await api.get(`/products/${encodeURIComponent(productKey.value)}`);
     const envelope = response.data?.data || response.data;
     product.value = Array.isArray(envelope?.data) ? envelope.data[0] : Array.isArray(envelope) ? envelope[0] : envelope;
+    if (!product.value) throw new Error('This product could not be found.');
+    const productId = product.value.id;
+    // Old id URL: show the slug URL instead (the watcher skips reloading it).
+    if (route.name === 'product-by-id' && product.value.slug) {
+      router.replace({ name: 'product', params: { slug: product.value.slug }, query: route.query, hash: route.hash });
+    }
     selectedOptions.value = {};
     selectedColor.value = '';
     variantInfo.value = null;
@@ -72,15 +97,15 @@ async function loadProduct() {
     related.value = [];
     sellerTop.value = [];
     const [reviewResult, wishlistResult, relatedResult, sellerResult] = await Promise.allSettled([
-      customerApi.reviews(route.params.id),
-      userId() ? customerApi.isWishlisted({ product_id: route.params.id, user_id: userId() }) : Promise.resolve(null),
-      catalogApi.relatedProducts(route.params.id),
-      catalogApi.topFromSeller(route.params.id),
+      customerApi.reviews(productId),
+      userId() ? customerApi.isWishlisted({ product_id: productId, user_id: userId() }) : Promise.resolve(null),
+      catalogApi.relatedProducts(productId),
+      catalogApi.topFromSeller(productId),
     ]);
     if (reviewResult.status === 'fulfilled') reviews.value = reviewResult.value.data?.data?.data || reviewResult.value.data?.data || [];
     if (wishlistResult.status === 'fulfilled' && wishlistResult.value) wishlisted.value = Boolean(wishlistResult.value.data?.is_in_wishlist);
     if (relatedResult.status === 'fulfilled') related.value = listOf(relatedResult.value.data);
-    const sameId = (item) => String(item.id) === String(route.params.id);
+    const sameId = (item) => String(item.id) === String(productId);
     if (sellerResult.status === 'fulfilled') sellerTop.value = listOf(sellerResult.value.data).filter((item) => !sameId(item));
   } catch (problem) {
     error.value = problem.response?.data?.message || problem.message;
@@ -140,7 +165,11 @@ async function submitReview() {
 }
 
 onMounted(loadProduct);
-watch(() => route.params.id, loadProduct);
+watch(productKey, (key) => {
+  // Replacing /products/71 with /product/<slug> is the same product: no reload.
+  if (product.value && (key === product.value.slug || key === String(product.value.id))) return;
+  loadProduct();
+});
 </script>
 
 <template>
@@ -148,21 +177,43 @@ watch(() => route.params.id, loadProduct);
   <p v-else-if="error" class="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ t('detail.error') }}: {{ error }}</p>
   <article v-else-if="product" class="overflow-hidden rounded-xl bg-white shadow-card">
     <div class="grid gap-6 p-4 sm:grid-cols-2 sm:p-6">
-      <div>
-        <img :src="image" :alt="title" class="aspect-square w-full rounded-lg bg-gray-50 object-contain" />
-        <div v-if="gallery.length > 1" class="mt-3 flex gap-2 overflow-x-auto pb-1">
-          <button v-for="(photo, index) in gallery" :key="photo" class="h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-gray-50" :class="image === photo ? 'border-brand' : 'border-transparent'" type="button" :aria-label="`Show photo ${index + 1}`" @click="activePhoto = photo">
+      <!-- Thumbnails sit left of the main image on larger screens, below it on phones. -->
+      <div class="flex flex-col-reverse gap-3 sm:flex-row">
+        <div v-if="gallery.length > 1" class="flex gap-2 overflow-x-auto pb-1 sm:max-h-[520px] sm:flex-col sm:overflow-y-auto sm:overflow-x-visible sm:pb-0 sm:pr-1">
+          <button
+            v-for="(photo, index) in gallery"
+            :key="photo"
+            class="h-16 w-16 shrink-0 overflow-hidden rounded-lg border-2 bg-gray-50 transition-colors sm:h-20 sm:w-20"
+            :class="image === photo ? 'border-brand' : 'border-gray-100 hover:border-brand/50'"
+            type="button"
+            :aria-label="`Show photo ${index + 1}`"
+            :aria-pressed="image === photo"
+            @click="activePhoto = photo"
+          >
             <img :src="photo" alt="" class="h-full w-full object-contain" />
           </button>
+        </div>
+        <div
+          class="relative aspect-square min-w-0 flex-1 overflow-hidden rounded-lg bg-gray-50"
+          :class="zoom.active ? 'cursor-zoom-out' : 'cursor-zoom-in'"
+          @pointermove="onZoomMove"
+          @pointerleave="onZoomLeave"
+        >
+          <img
+            :src="image"
+            :alt="title"
+            class="h-full w-full object-contain transition-transform duration-150 ease-out"
+            :style="{ transform: zoom.active ? 'scale(2)' : 'scale(1)', transformOrigin: `${zoom.x}% ${zoom.y}%` }"
+          />
         </div>
       </div>
       <div class="flex flex-col">
         <p class="text-xs font-semibold uppercase tracking-wide text-brand">{{ t('detail.eyebrow') }}</p>
         <h1 class="mt-2 text-2xl font-bold text-ink">{{ title }}</h1>
         <p class="mt-2 text-sm text-muted">
-          <RouterLink v-if="product.brand?.id" :to="{ name: 'brand-products', params: { id: product.brand.id } }" class="font-semibold text-brand">{{ product.brand.name }}</RouterLink>
+          <RouterLink v-if="product.brand?.id" :to="brandRoute(product.brand)" class="font-semibold text-brand">{{ product.brand.name }}</RouterLink>
           <span v-if="product.brand?.id && product.shop_name"> · </span>
-          <RouterLink v-if="product.shop_id" :to="{ name: 'shop', params: { id: product.shop_id } }" class="hover:text-brand">Sold by {{ product.shop_name }}</RouterLink>
+          <RouterLink v-if="product.shop_id" :to="shopRoute({ id: product.shop_id, slug: product.shop_slug })" class="hover:text-brand">Sold by {{ product.shop_name }}</RouterLink>
           <span v-else-if="product.shop_name">{{ product.shop_name }}</span>
         </p>
         <div class="prose prose-sm mt-3 max-w-none text-sm leading-6 text-muted" v-html="safeDescription" />

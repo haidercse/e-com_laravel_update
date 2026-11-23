@@ -29,6 +29,7 @@ export const catalogApi = {
   featuredCategories: (params) => api.get('/categories/featured', { params }),
   homeCategories: (params) => api.get('/categories/home', { params }),
   topCategories: (params) => api.get('/categories/top', { params }),
+  categoryTree: () => api.get('/categories/tree'),
   subCategories: (categoryId, params) => api.get(`/sub-categories/${id(categoryId)}`, { params }),
   colors: (params) => api.get('/colors', { params }),
   currencies: (params) => api.get('/currencies', { params }),

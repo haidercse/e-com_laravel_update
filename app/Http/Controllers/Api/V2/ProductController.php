@@ -10,6 +10,7 @@ use App\Models\FlashDeal;
 use App\Models\Product;
 use App\Models\Shop;
 use App\Models\Color;
+use App\Models\Category;
 use Illuminate\Http\Request;
 use App\Utility\CategoryUtility;
 use App\Utility\SearchUtility;
@@ -22,9 +23,11 @@ class ProductController extends Controller
         return new ProductMiniCollection(Product::latest()->paginate(10));
     }
 
+    // $id is a product id or slug (the storefront uses /product/{slug} URLs).
     public function show($id)
     {
-        return new ProductDetailCollection(Product::where('id', $id)->get());
+        $column = is_numeric($id) ? 'id' : 'slug';
+        return new ProductDetailCollection(Product::where($column, $id)->get());
     }
 
     public function admin()
@@ -34,7 +37,7 @@ class ProductController extends Controller
 
     public function seller($id, Request $request)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
         $products = Product::where('added_by', 'seller')->where('user_id', $shop->user_id);
         if ($request->name != "" || $request->name != null) {
             $products = $products->where('name', 'like', '%' . $request->name . '%');
@@ -43,8 +46,12 @@ class ProductController extends Controller
         return new ProductMiniCollection($products->latest()->paginate(10));
     }
 
+    // $id is a category id or slug (the storefront uses /category/{slug} URLs).
     public function category($id, Request $request)
     {
+        if (!is_numeric($id)) {
+            $id = Category::where('slug', $id)->firstOrFail()->id;
+        }
         $category_ids = CategoryUtility::children_ids($id);
         $category_ids[] = $id;
 
@@ -72,15 +79,19 @@ class ProductController extends Controller
     // Latest products of a seller, featured ones first. $id is the shop id, like seller().
     public function newFromSeller($id)
     {
-        $shop = Shop::findOrFail($id);
+        $shop = $this->resolveShop($id);
         $products = Product::where('user_id', $shop->user_id)->orderBy('featured', 'desc');
 
         return new ProductMiniCollection(filter_products($products)->limit(10)->get());
     }
 
 
+    // $id is a brand id or slug (the storefront uses /brand/{slug} URLs).
     public function brand($id, Request $request)
     {
+        if (!is_numeric($id)) {
+            $id = \App\Models\Brand::where('slug', $id)->firstOrFail()->id;
+        }
         $products = Product::where('brand_id', $id);
         if ($request->name != "" || $request->name != null) {
             $products = $products->where('name', 'like', '%' . $request->name . '%');

@@ -12,6 +12,7 @@ import DeliveryView from '../views/DeliveryView.vue';
 import ShopView from '../views/ShopView.vue';
 import PolicyView from '../views/PolicyView.vue';
 import CatalogListView from '../views/CatalogListView.vue';
+import { findCategoryById } from '../services/categories';
 
 // Pages converted from resources/views/frontend load on demand. Their paths
 // match the old Blade URLs so existing links and bookmarks keep working.
@@ -39,8 +40,22 @@ const router = createRouter({
       children: [
         { path: '', name: 'home', component: HomeView },
         { path: 'categories', name: 'categories', component: CategoriesView },
-        { path: 'categories/:id', name: 'category', component: CategoryProductsView },
-        { path: 'products/:id', name: 'product', component: ProductDetailView },
+        // Category pages use the slug, like the Blade site: /category/smartphones.
+        { path: 'category/:slug', name: 'category', component: CategoryProductsView },
+        // Old id links (/categories/42) move to the slug URL.
+        {
+          path: 'categories/:id(\\d+)',
+          // Never rendered: beforeEnter always redirects (a `redirect` record would skip the guard).
+          component: { render: () => null },
+          beforeEnter: async (to) => {
+            const category = await findCategoryById(to.params.id);
+            return category ? { name: 'category', params: { slug: category.slug }, query: to.query } : { name: 'categories' };
+          },
+        },
+        // Product pages use the slug, like the Blade site: /product/<slug>.
+        { path: 'product/:slug', name: 'product', component: ProductDetailView },
+        // Old id links (/products/71) still open and are replaced by the slug URL.
+        { path: 'products/:id(\\d+)', name: 'product-by-id', component: ProductDetailView },
         { path: 'search', name: 'search', component: SearchView },
         { path: 'account', name: 'account', component: AccountView },
         { path: 'checkout', name: 'checkout', component: CheckoutView },
@@ -52,9 +67,13 @@ const router = createRouter({
         // /shops belongs to the seller panel (Route::resource('shops')), so the
         // public shop pages use the Blade listing URL /sellers.
         { path: 'sellers', name: 'shops', component: ShopView },
-        { path: 'sellers/:id', name: 'shop', component: ShopView },
+        // Shop and brand pages use the slug, like the Blade site: /shop/<slug>, /brand/<slug>.
+        { path: 'shop/:slug', name: 'shop', component: ShopView },
         { path: 'brands', name: 'brands', component: BrandsView },
-        { path: 'brands/:id', name: 'brand-products', component: CatalogListView },
+        { path: 'brand/:slug', name: 'brand-products', component: CatalogListView },
+        // Old id links still open and are replaced by the slug URL once loaded.
+        { path: 'sellers/:id(\\d+)', name: 'shop-by-id', component: ShopView },
+        { path: 'brands/:id(\\d+)', name: 'brand-by-id', component: CatalogListView },
         { path: 'deals', name: 'today-deals', component: CatalogListView },
         { path: 'featured', name: 'featured-products', component: CatalogListView },
         { path: 'best-sellers', name: 'best-sellers', component: CatalogListView },

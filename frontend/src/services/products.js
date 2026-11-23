@@ -59,6 +59,27 @@ export function listOf(payload) {
   return Array.isArray(payload) ? payload : [];
 }
 
+/**
+ * Link to a product page: /product/<slug> when the API gave a slug, otherwise
+ * the id link (cart lines only have product_id), which then switches to the slug.
+ */
+export function productRoute(product) {
+  if (product?.slug) return { name: 'product', params: { slug: product.slug } };
+  return { name: 'product-by-id', params: { id: product?.product_id ?? product?.id } };
+}
+
+/** /brand/<slug>, or the id link (search suggestions only send the id). */
+export function brandRoute(brand) {
+  if (brand?.slug) return { name: 'brand-products', params: { slug: brand.slug } };
+  return { name: 'brand-by-id', params: { id: brand?.id } };
+}
+
+/** /shop/<slug>, or the id link when only the id is known. */
+export function shopRoute(shop) {
+  if (shop?.slug) return { name: 'shop', params: { slug: shop.slug } };
+  return { name: 'shop-by-id', params: { id: shop?.id } };
+}
+
 export function errorText(problem, fallback = 'Something went wrong. Please try again.') {
   return problem?.response?.data?.message || problem?.message || fallback;
 }

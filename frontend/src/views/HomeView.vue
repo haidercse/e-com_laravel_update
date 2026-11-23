@@ -2,12 +2,13 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
+import CategoryFlyout from '../components/CategoryFlyout.vue';
 import ProductCard from '../components/ProductCard.vue';
 import ProductSkeleton from '../components/ProductSkeleton.vue';
 import api, { extractList, resolveAssetUrl } from '../services/api';
 import { useCart } from '../services/cart';
 import { catalogApi } from '../services/endpoints';
-import { listOf } from '../services/products';
+import { brandRoute, listOf } from '../services/products';
 import { useI18n } from '../services/i18n';
 
 const { t } = useI18n();
@@ -199,7 +200,8 @@ async function addToCart(product) {
 <template>
   <div class="grid min-w-0 gap-5 sm:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-7">
     <aside class="hidden sm:block">
-      <div class="sticky top-36 overflow-hidden rounded-xl border border-gray-100 bg-white shadow-card">
+      <!-- No overflow-hidden here: the category flyout opens beside this box. -->
+      <div class="sticky top-36 z-20 rounded-xl border border-gray-100 bg-white shadow-card">
         <div class="flex items-center gap-2 border-b border-gray-100 px-4 py-4">
           <svg viewBox="0 0 24 24" class="h-5 w-5 text-brand" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <rect x="3" y="3" width="8" height="8" rx="1.5" />
@@ -209,20 +211,10 @@ async function addToCart(product) {
           </svg>
           <h2 class="font-bold text-ink">{{ t('home.allCategories') }}</h2>
         </div>
-        <p v-if="categoryError" class="p-4 text-xs text-red-700" role="alert">{{ t('home.categoriesError') }}: {{ categoryError }}</p>
-        <nav v-else class="max-h-[460px] overflow-y-auto p-2" aria-label="পণ্যের ক্যাটাগরি">
-          <RouterLink
-            v-for="category in visibleCategories"
-            :key="category.id"
-            :to="{ name: 'category', params: { id: category.id } }"
-            class="group flex items-center justify-between gap-2 rounded-lg px-3 py-3 text-sm text-muted transition-colors hover:bg-brand-tint hover:text-brand"
-          >
-            <span class="truncate">{{ category.name || category.title || 'ক্যাটাগরি' }}</span>
-            <span class="text-gray-300 transition-transform group-hover:translate-x-0.5 group-hover:text-brand" aria-hidden="true">›</span>
-          </RouterLink>
-          <p v-if="!loading && !visibleCategories.length" class="px-3 py-4 text-xs text-muted">{{ t('home.noCategories') }}</p>
+        <nav aria-label="পণ্যের ক্যাটাগরি">
+          <CategoryFlyout />
         </nav>
-        <RouterLink to="/categories" class="block border-t border-gray-100 px-4 py-3 text-sm font-semibold text-brand hover:bg-brand-tint">
+        <RouterLink to="/categories" class="block rounded-b-xl border-t border-gray-100 px-4 py-3 text-sm font-semibold text-brand hover:bg-brand-tint">
           {{ t('home.seeAllCategories') }}
         </RouterLink>
       </div>
@@ -292,7 +284,7 @@ async function addToCart(product) {
           <RouterLink
             v-for="(category, index) in visibleCategories"
             :key="category.id"
-            :to="{ name: 'category', params: { id: category.id } }"
+            :to="{ name: 'category', params: { slug: category.slug } }"
             class="flex w-[88px] shrink-0 flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition-transform active:scale-95"
           >
             <span class="grid h-12 w-12 place-items-center rounded-full bg-brand-tint text-lg font-bold text-brand">{{ (category.name || category.title || 'ক').slice(0, 1) }}</span>
@@ -367,7 +359,7 @@ async function addToCart(product) {
           <RouterLink to="/categories" class="text-xs font-semibold text-brand sm:text-sm">{{ t('home.seeAll') }} →</RouterLink>
         </div>
         <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
-          <RouterLink v-for="category in featuredCategories.slice(0, 12)" :key="category.id" :to="{ name: 'category', params: { id: category.id } }" class="group flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5">
+          <RouterLink v-for="category in featuredCategories.slice(0, 12)" :key="category.id" :to="{ name: 'category', params: { slug: category.slug } }" class="group flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5">
             <img v-if="category.banner || category.icon" :src="category.banner || category.icon" :alt="category.name" class="aspect-square w-full rounded-lg bg-gray-50 object-cover" loading="lazy" />
             <span class="line-clamp-2 text-xs font-semibold text-ink group-hover:text-brand">{{ category.name }}</span>
           </RouterLink>
@@ -416,7 +408,7 @@ async function addToCart(product) {
       <section v-if="brands.length" class="mt-8 rounded-xl border border-gray-100 bg-white p-4 shadow-card sm:p-5" aria-labelledby="top-brands-title">
         <div class="mb-4 flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-wide text-brand">Popular labels</p><h2 id="top-brands-title" class="mt-1 text-lg font-bold text-ink">Shop top brands</h2></div><RouterLink to="/brands" class="text-sm font-semibold text-brand">All brands →</RouterLink></div>
         <div class="flex gap-3 overflow-x-auto pb-1 sm:gap-4">
-          <RouterLink v-for="brand in brands" :key="brand.id" :to="{ name: 'brand-products', params: { id: brand.id } }" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-lg p-2 text-center transition hover:bg-brand-tint sm:w-28"><img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="h-14 w-14 rounded-full bg-gray-50 object-contain p-2"/><span v-else class="grid h-14 w-14 place-items-center rounded-full bg-brand-tint font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span><span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span></RouterLink>
+          <RouterLink v-for="brand in brands" :key="brand.id" :to="brandRoute(brand)" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-lg p-2 text-center transition hover:bg-brand-tint sm:w-28"><img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="h-14 w-14 rounded-full bg-gray-50 object-contain p-2"/><span v-else class="grid h-14 w-14 place-items-center rounded-full bg-brand-tint font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span><span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span></RouterLink>
         </div>
       </section>
 

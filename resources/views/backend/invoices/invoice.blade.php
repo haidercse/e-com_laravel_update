@@ -53,17 +53,18 @@
 	<div>
 
 		@php
-			$logo = get_setting('header_logo');
+			// dompdf does not fetch remote URLs, so the logo is read from disk.
+			$logoFile = public_path(api_asset(get_setting('header_logo')) ?: 'assets/img/logo.png');
+			// The PDF fonts have no glyph for the taka sign (it printed as "?").
+			$money = fn ($amount) => str_replace('৳', 'Tk ', single_price($amount));
 		@endphp
 
 		<div style="background: #eceff4;padding: 1rem;">
 			<table>
 				<tr>
 					<td>
-						@if($logo != null)
-							<img src="{{ uploaded_asset($logo) }}" height="30" style="display:inline-block;">
-						@else
-							<img src="{{ static_asset('assets/img/logo.png') }}" height="30" style="display:inline-block;">
+						@if(is_file($logoFile))
+							<img src="{{ $logoFile }}" height="30" style="display:inline-block;">
 						@endif
 					</td>
 					<td style="font-size: 1.5rem;" class="text-right strong">{{  translate('INVOICE') }}</td>
@@ -130,9 +131,9 @@
 									@endif
 								</td>
 								<td class="">{{ $orderDetail->quantity }}</td>
-								<td class="currency">{{ single_price($orderDetail->price/$orderDetail->quantity) }}</td>
-								<td class="currency">{{ single_price($orderDetail->tax/$orderDetail->quantity) }}</td>
-			                    <td class="text-right currency">{{ single_price($orderDetail->price+$orderDetail->tax) }}</td>
+								<td class="currency">{{ $money($orderDetail->price/$orderDetail->quantity) }}</td>
+								<td class="currency">{{ $money($orderDetail->tax/$orderDetail->quantity) }}</td>
+			                    <td class="text-right currency">{{ $money($orderDetail->price+$orderDetail->tax) }}</td>
 							</tr>
 		                @endif
 					@endforeach
@@ -161,23 +162,23 @@
 						        <tbody>
 							        <tr>
 							            <th class="gry-color text-left">{{ translate('Sub Total') }}</th>
-							            <td class="currency">{{ single_price($order->orderDetails->sum('price')) }}</td>
+							            <td class="currency">{{ $money($order->orderDetails->sum('price')) }}</td>
 							        </tr>
 							        <tr>
 							            <th class="gry-color text-left">{{ translate('Shipping Cost') }}</th>
-							            <td class="currency">{{ single_price($order->orderDetails->sum('shipping_cost')) }}</td>
+							            <td class="currency">{{ $money($order->orderDetails->sum('shipping_cost')) }}</td>
 							        </tr>
 							        <tr class="border-bottom">
 							            <th class="gry-color text-left">{{ translate('Total Tax') }}</th>
-							            <td class="currency">{{ single_price($order->orderDetails->sum('tax')) }}</td>
+							            <td class="currency">{{ $money($order->orderDetails->sum('tax')) }}</td>
 							        </tr>
 				                    <tr class="border-bottom">
 							            <th class="gry-color text-left">{{ translate('Coupon Discount') }}</th>
-							            <td class="currency">{{ single_price($order->coupon_discount) }}</td>
+							            <td class="currency">{{ $money($order->coupon_discount) }}</td>
 							        </tr>
 							        <tr>
 							            <th class="text-left strong">{{ translate('Grand Total') }}</th>
-							            <td class="currency">{{ single_price($order->grand_total) }}</td>
+							            <td class="currency">{{ $money($order->grand_total) }}</td>
 							        </tr>
 						        </tbody>
 						    </table>

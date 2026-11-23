@@ -5,6 +5,7 @@ import { RouterLink } from 'vue-router';
 import { useAuth } from '../services/auth';
 import { useCart } from '../services/cart';
 import { commerceApi } from '../services/endpoints';
+import { productRoute } from '../services/products';
 
 // frontend/view_cart.blade.php: full-page cart with the server-side summary.
 const auth = useAuth();
@@ -55,11 +56,11 @@ watch(() => cart.items.value.map((item) => `${item.id}:${item.quantity}`).join('
       <div v-else class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
         <div class="divide-y divide-gray-100 rounded-xl bg-white shadow-card">
           <article v-for="item in cart.items.value" :key="item.id" class="flex gap-4 p-4">
-            <RouterLink :to="{ name: 'product', params: { id: item.product_id } }" class="shrink-0">
+            <RouterLink :to="productRoute(item)" class="shrink-0">
               <img :src="item.product_thumbnail_image" :alt="item.product_name" class="h-24 w-24 rounded-lg bg-gray-50 object-contain" />
             </RouterLink>
             <div class="min-w-0 flex-1">
-              <RouterLink :to="{ name: 'product', params: { id: item.product_id } }" class="line-clamp-2 font-medium text-ink hover:text-brand">{{ item.product_name }}</RouterLink>
+              <RouterLink :to="productRoute(item)" class="line-clamp-2 font-medium text-ink hover:text-brand">{{ item.product_name }}</RouterLink>
               <p v-if="item.variation" class="mt-0.5 text-xs text-muted">{{ item.variation }}</p>
               <p class="mt-1 font-bold text-brand">{{ item.currency_symbol }}{{ item.price }}</p>
               <div class="mt-2 flex flex-wrap items-center gap-2">

@@ -15,6 +15,7 @@ class ShopDetailsCollection extends ResourceCollection
                     'id' => $data->id,
                     'user_id' => intval($data->user_id) ,
                     'name' => $data->name,
+                    'slug' => $data->slug,
                     'logo' => api_asset($data->logo),
                     'sliders' => get_images_path($data->sliders),
                     'address' => $data->address,

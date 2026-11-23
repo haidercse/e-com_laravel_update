@@ -3,7 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
 import { catalogApi } from '../services/endpoints';
-import { errorText, listOf } from '../services/products';
+import { brandRoute, errorText, listOf } from '../services/products';
 
 // frontend/all_brand.blade.php
 const brands = ref([]);
@@ -48,7 +48,7 @@ onMounted(async () => {
         v-for="brand in visibleBrands"
         v-else
         :key="brand.id"
-        :to="{ name: 'brand-products', params: { id: brand.id } }"
+        :to="brandRoute(brand)"
         class="flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"
       >
         <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="aspect-square w-full rounded-lg bg-gray-50 object-contain p-2" loading="lazy" />

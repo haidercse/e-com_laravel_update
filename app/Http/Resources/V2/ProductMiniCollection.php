@@ -14,6 +14,8 @@ class ProductMiniCollection extends ResourceCollection
                     'id' => $data->id,
                     'name' => $data->getTranslation('name'),
                     'slug' => $data->slug,
+                    // Variant products need a size/colour choice before they can go in the cart.
+                    'variant_product' => (bool) $data->variant_product,
                     'thumbnail_image' => api_asset($data->thumbnail_img),
                     'has_discount' => home_base_price($data, false) != home_discounted_base_price($data, false) ,
                     'stroked_price' => home_base_price($data),

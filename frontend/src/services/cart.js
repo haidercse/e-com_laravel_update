@@ -61,6 +61,12 @@ async function add(product, quantity = 1) {
     return;
   }
 
+  // A product with size/colour options needs its variant from the product page.
+  if (product.variant_product && !product.variation) {
+    state.error = `Choose the options for "${product.name || 'this product'}" on its product page first.`;
+    return;
+  }
+
   if (!Number.isInteger(requestedQuantity) || requestedQuantity < 1) {
     state.error = 'Enter a valid quantity.';
     return;

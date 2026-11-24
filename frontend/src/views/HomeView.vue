@@ -201,7 +201,7 @@ async function addToCart(product) {
   <div class="grid min-w-0 gap-5 sm:grid-cols-[200px_minmax(0,1fr)] xl:grid-cols-[250px_minmax(0,1fr)] xl:gap-7">
     <aside class="hidden sm:block">
       <!-- No overflow-hidden here: the category flyout opens beside this box. -->
-      <div class="sticky top-36 z-20 rounded-xl border border-gray-100 bg-white shadow-card">
+      <div class="sticky top-28 z-20 rounded-xl border border-gray-100 bg-white shadow-card">
         <div class="flex items-center gap-2 border-b border-gray-100 px-4 py-4">
           <svg viewBox="0 0 24 24" class="h-5 w-5 text-brand" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
             <rect x="3" y="3" width="8" height="8" rx="1.5" />
@@ -360,7 +360,7 @@ async function addToCart(product) {
         </div>
         <div class="grid grid-cols-3 gap-3 sm:grid-cols-4 lg:grid-cols-6">
           <RouterLink v-for="category in featuredCategories.slice(0, 12)" :key="category.id" :to="{ name: 'category', params: { slug: category.slug } }" class="group flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5">
-            <img v-if="category.banner || category.icon" :src="category.banner || category.icon" :alt="category.name" class="aspect-square w-full rounded-lg bg-gray-50 object-cover" loading="lazy" />
+            <img v-if="category.banner || category.icon" :src="resolveAssetUrl(category.banner || category.icon)" :alt="category.name" class="aspect-square w-full rounded-lg bg-gray-50 object-cover" loading="lazy" />
             <span class="line-clamp-2 text-xs font-semibold text-ink group-hover:text-brand">{{ category.name }}</span>
           </RouterLink>
         </div>
@@ -408,7 +408,7 @@ async function addToCart(product) {
       <section v-if="brands.length" class="mt-8 rounded-xl border border-gray-100 bg-white p-4 shadow-card sm:p-5" aria-labelledby="top-brands-title">
         <div class="mb-4 flex items-center justify-between"><div><p class="text-xs font-bold uppercase tracking-wide text-brand">Popular labels</p><h2 id="top-brands-title" class="mt-1 text-lg font-bold text-ink">Shop top brands</h2></div><RouterLink to="/brands" class="text-sm font-semibold text-brand">All brands →</RouterLink></div>
         <div class="flex gap-3 overflow-x-auto pb-1 sm:gap-4">
-          <RouterLink v-for="brand in brands" :key="brand.id" :to="brandRoute(brand)" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-lg p-2 text-center transition hover:bg-brand-tint sm:w-28"><img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="h-14 w-14 rounded-full bg-gray-50 object-contain p-2"/><span v-else class="grid h-14 w-14 place-items-center rounded-full bg-brand-tint font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span><span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span></RouterLink>
+          <RouterLink v-for="brand in brands" :key="brand.id" :to="brandRoute(brand)" class="flex w-24 shrink-0 flex-col items-center gap-2 rounded-lg p-2 text-center transition hover:bg-brand-tint sm:w-28"><img v-if="brand.logo" :src="resolveAssetUrl(brand.logo)" :alt="brand.name" class="h-14 w-14 rounded-full bg-gray-50 object-contain p-2"/><span v-else class="grid h-14 w-14 place-items-center rounded-full bg-brand-tint font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span><span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span></RouterLink>
         </div>
       </section>
 

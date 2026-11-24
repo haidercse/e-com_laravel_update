@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { computed, onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
@@ -51,7 +52,7 @@ onMounted(async () => {
         :to="brandRoute(brand)"
         class="flex flex-col items-center gap-2 rounded-xl bg-white p-3 text-center shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"
       >
-        <img v-if="brand.logo" :src="brand.logo" :alt="brand.name" class="aspect-square w-full rounded-lg bg-gray-50 object-contain p-2" loading="lazy" />
+        <img v-if="brand.logo" :src="resolveAssetUrl(brand.logo)" :alt="brand.name" class="aspect-square w-full rounded-lg bg-gray-50 object-contain p-2" loading="lazy" />
         <span v-else class="grid aspect-square w-full place-items-center rounded-lg bg-brand-tint text-2xl font-bold text-brand">{{ brand.name?.slice(0, 1) }}</span>
         <span class="line-clamp-1 text-xs font-semibold text-ink">{{ brand.name }}</span>
       </RouterLink>

@@ -1,5 +1,6 @@
 <script setup>
-import { onMounted, ref } from 'vue';
+import { resolveAssetUrl } from '../services/api';
+import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import CategoryAccordion from '../components/CategoryAccordion.vue';
 import { useCart } from '../services/cart';
@@ -24,9 +25,42 @@ onMounted(() => {
   cart.refresh().catch(() => {});
 });
 
-function isActive(name) {
-  return route.name === name || (name === 'categories' && route.name === 'category');
+// Which routes belong to each navigation item, so detail pages keep their
+// section highlighted (a category page highlights "All categories", etc.).
+const navSections = {
+  home: ['home'],
+  categories: ['categories', 'category'],
+  'flash-deals': ['flash-deals', 'flash-deal'],
+  deals: ['today-deals'],
+  featured: ['featured-products'],
+  'best-sellers': ['best-sellers'],
+  brands: ['brands', 'brand-products', 'brand-by-id'],
+  shops: ['shops', 'shop', 'shop-by-id'],
+  coupons: ['coupons'],
+  messages: ['messages'],
+  delivery: ['delivery'],
+  account: ['account'],
+};
+
+function isActive(section) {
+  return (navSections[section] || [section]).includes(route.name);
 }
+
+const navItems = computed(() => [
+  { section: 'home', to: '/', label: t('header.home') },
+  { section: 'categories', to: '/categories', label: t('header.categories') },
+  { section: 'flash-deals', to: '/flash-deals', label: 'Flash deals' },
+  { section: 'deals', to: '/deals', label: t('header.deals') },
+  { section: 'featured', to: '/featured', label: 'Featured' },
+  { section: 'best-sellers', to: '/best-sellers', label: 'Best sellers' },
+  { section: 'brands', to: '/brands', label: 'Brands' },
+  { section: 'shops', to: { name: 'shops' }, label: 'Shops' },
+  { section: 'coupons', to: '/coupons', label: 'Coupons' },
+  { section: 'messages', to: '/messages', label: 'Messages' },
+  ...(auth.user.value?.user_type === 'delivery_boy' || auth.user.value?.type === 'delivery_boy'
+    ? [{ section: 'delivery', to: '/delivery', label: 'Delivery' }]
+    : []),
+]);
 
 function submitSearch() {
   const query = searchQuery.value.trim();
@@ -77,30 +111,7 @@ function toggleMenu() {
   <div class="min-h-screen bg-app pb-20 md:pb-0">
     <header class="sticky top-0 z-30 border-b border-gray-100 bg-white shadow-sm">
       <div class="mx-auto max-w-7xl px-3 sm:px-6">
-        <div class="flex justify-end pt-2">
-          <div class="inline-flex items-center gap-0.5 rounded-full bg-gray-100 p-0.5" role="group" :aria-label="t('language.select')">
-            <button
-              class="rounded-full px-3 py-1 text-[11px] font-semibold transition-colors active:scale-95"
-              :class="locale === 'bn' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
-              type="button"
-              :aria-pressed="locale === 'bn'"
-              @click="setLocale('bn')"
-            >
-              বাংলা
-            </button>
-            <button
-              class="rounded-full px-3 py-1 text-[11px] font-semibold transition-colors active:scale-95"
-              :class="locale === 'en' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
-              type="button"
-              :aria-pressed="locale === 'en'"
-              @click="setLocale('en')"
-            >
-              English
-            </button>
-          </div>
-        </div>
-
-        <div class="flex h-16 items-center gap-2 sm:gap-4">
+        <div class="flex h-14 items-center gap-2 sm:gap-4">
           <button
             class="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-ink transition-colors hover:bg-brand-tint active:scale-95 lg:hidden"
             type="button"
@@ -142,6 +153,29 @@ function toggleMenu() {
           </form>
 
           <div class="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
+            <!-- Language switch sits in the header row (it used to take a row of its own). -->
+            <div class="mr-1 inline-flex items-center gap-0.5 rounded-full bg-gray-100 p-0.5" role="group" :aria-label="t('language.select')">
+              <button
+                class="rounded-full px-2 py-1 text-[11px] font-semibold transition-colors active:scale-95 sm:px-2.5"
+                :class="locale === 'bn' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
+                type="button"
+                :aria-pressed="locale === 'bn'"
+                aria-label="বাংলা"
+                @click="setLocale('bn')"
+              >
+                <span class="sm:hidden" aria-hidden="true">বাং</span><span class="hidden sm:inline">বাংলা</span>
+              </button>
+              <button
+                class="rounded-full px-2 py-1 text-[11px] font-semibold transition-colors active:scale-95 sm:px-2.5"
+                :class="locale === 'en' ? 'bg-brand text-white shadow-sm' : 'text-muted hover:text-ink'"
+                type="button"
+                :aria-pressed="locale === 'en'"
+                aria-label="English"
+                @click="setLocale('en')"
+              >
+                <span class="sm:hidden" aria-hidden="true">EN</span><span class="hidden sm:inline">English</span>
+              </button>
+            </div>
             <RouterLink
               v-if="compare.count.value"
               to="/compare"
@@ -193,7 +227,7 @@ function toggleMenu() {
         </div>
 
         <form
-          class="flex h-10 items-center overflow-hidden rounded-full border border-brand/30 bg-white md:hidden"
+          class="mb-2 flex h-10 items-center overflow-hidden rounded-full border border-brand/30 bg-white md:hidden"
           @submit.prevent="submitSearch"
         >
           <input
@@ -212,19 +246,16 @@ function toggleMenu() {
         </form>
       </div>
 
-      <nav class="mt-3 hidden border-t border-gray-100 md:block" :aria-label="t('header.home')">
-        <div class="mx-auto flex h-11 max-w-7xl items-center gap-7 px-6 text-sm">
-          <RouterLink to="/" class="font-semibold text-brand">{{ t('header.home') }}</RouterLink>
-          <RouterLink to="/categories" class="text-muted transition-colors hover:text-brand">{{ t('header.categories') }}</RouterLink>
-          <RouterLink to="/flash-deals" class="text-muted transition-colors hover:text-brand">Flash deals</RouterLink>
-          <RouterLink to="/deals" class="text-muted transition-colors hover:text-brand">{{ t('header.deals') }}</RouterLink>
-          <RouterLink to="/featured" class="text-muted transition-colors hover:text-brand">Featured</RouterLink>
-          <RouterLink to="/best-sellers" class="text-muted transition-colors hover:text-brand">Best sellers</RouterLink>
-          <RouterLink to="/brands" class="text-muted transition-colors hover:text-brand">Brands</RouterLink>
-          <RouterLink :to="{ name: 'shops' }" class="text-muted transition-colors hover:text-brand">Shops</RouterLink>
-          <RouterLink to="/coupons" class="text-muted transition-colors hover:text-brand">Coupons</RouterLink>
-          <RouterLink to="/messages" class="text-muted transition-colors hover:text-brand">Messages</RouterLink>
-          <RouterLink v-if="auth.user.value?.user_type === 'delivery_boy' || auth.user.value?.type === 'delivery_boy'" to="/delivery" class="text-muted transition-colors hover:text-brand">Delivery</RouterLink>
+      <nav class="hidden border-t border-gray-100 md:block" :aria-label="t('header.home')">
+        <div class="mx-auto flex h-10 max-w-7xl items-center gap-7 px-6 text-sm">
+          <RouterLink
+            v-for="item in navItems"
+            :key="item.section"
+            :to="item.to"
+            class="relative flex h-full items-center transition-colors hover:text-brand"
+            :class="isActive(item.section) ? 'font-semibold text-brand after:absolute after:inset-x-0 after:bottom-0 after:h-0.5 after:rounded-full after:bg-brand' : 'text-muted'"
+            :aria-current="isActive(item.section) ? 'page' : undefined"
+          >{{ item.label }}</RouterLink>
         </div>
       </nav>
     </header>
@@ -442,7 +473,7 @@ function toggleMenu() {
         <div v-else class="flex-1 space-y-4 overflow-y-auto p-5">
           <article v-for="item in cart.items.value" :key="item.id" class="flex gap-3">
             <img
-              :src="item.product_thumbnail_image"
+              :src="resolveAssetUrl(item.product_thumbnail_image)"
               :alt="item.product_name"
               class="h-20 w-20 rounded-lg bg-gray-50 object-contain"
             />

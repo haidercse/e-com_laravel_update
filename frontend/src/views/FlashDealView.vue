@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { computed, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -49,7 +50,7 @@ watch(() => route.params.slug, load, { immediate: true });
       class="relative mt-3 overflow-hidden rounded-2xl shadow-card"
       :style="{ backgroundColor: deal.background_color || '#fff3ed', color: deal.text_color === 'white' ? '#fff' : '#111827' }"
     >
-      <img v-if="deal.banner" :src="deal.banner" :alt="deal.title" class="h-48 w-full object-cover sm:h-64" />
+      <img v-if="deal.banner" :src="resolveAssetUrl(deal.banner)" :alt="deal.title" class="h-48 w-full object-cover sm:h-64" />
       <div class="flex flex-wrap items-center justify-between gap-3 p-5">
         <h1 class="text-2xl font-extrabold">{{ deal.title }}</h1>
         <div class="flex items-center gap-3"><span class="text-sm font-semibold">Ends in</span><Countdown :until="deal.date" /></div>

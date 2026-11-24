@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { onMounted, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
@@ -57,7 +58,7 @@ watch(() => cart.items.value.map((item) => `${item.id}:${item.quantity}`).join('
         <div class="divide-y divide-gray-100 rounded-xl bg-white shadow-card">
           <article v-for="item in cart.items.value" :key="item.id" class="flex gap-4 p-4">
             <RouterLink :to="productRoute(item)" class="shrink-0">
-              <img :src="item.product_thumbnail_image" :alt="item.product_name" class="h-24 w-24 rounded-lg bg-gray-50 object-contain" />
+              <img :src="resolveAssetUrl(item.product_thumbnail_image)" :alt="item.product_name" class="h-24 w-24 rounded-lg bg-gray-50 object-contain" />
             </RouterLink>
             <div class="min-w-0 flex-1">
               <RouterLink :to="productRoute(item)" class="line-clamp-2 font-medium text-ink hover:text-brand">{{ item.product_name }}</RouterLink>

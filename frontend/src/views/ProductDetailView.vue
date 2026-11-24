@@ -4,6 +4,7 @@ import { useHead } from '@unhead/vue';
 import { useRoute, useRouter } from 'vue-router';
 import api, { resolveAssetUrl } from '../services/api';
 import ProductGrid from '../components/ProductGrid.vue';
+import StarRating from '../components/StarRating.vue';
 import { useCart } from '../services/cart';
 import { useCompare } from '../services/compare';
 import { catalogApi, customerApi } from '../services/endpoints';
@@ -20,7 +21,7 @@ const error = ref('');
 const cart = useCart();
 const reviews = ref([]);
 const wishlisted = ref(false);
-const reviewForm = ref({ rating: 5, comment: '' });
+const reviewForm = ref({ rating: 0, comment: '' }); // 0 = no star picked yet
 const feedback = ref('');
 const selectedOptions = ref({});
 const selectedColor = ref('');
@@ -90,7 +91,8 @@ async function loadProduct() {
     if (route.name === 'product-by-id' && product.value.slug) {
       router.replace({ name: 'product', params: { slug: product.value.slug }, query: route.query, hash: route.hash });
     }
-    selectedOptions.value = {};
+    // '' selects the "Choose <option>" placeholder in each dropdown.
+    selectedOptions.value = Object.fromEntries((product.value.choice_options || []).map((option) => [option.name, '']));
     selectedColor.value = '';
     variantInfo.value = null;
     activePhoto.value = '';
@@ -115,7 +117,9 @@ async function loadProduct() {
 async function updateVariant() {
   if (!product.value) return;
   const options = product.value.choice_options || [];
+  // Wait until every option is picked: each size AND the colour when there are colours.
   if (options.some((option) => !selectedOptions.value[option.name])) return;
+  if (product.value.colors?.length && !selectedColor.value) return;
   if (!options.length && !selectedColor.value) return;
   variantLoading.value = true;
   try {
@@ -126,6 +130,8 @@ async function updateVariant() {
     };
     const { data } = await catalogApi.variantPrice(params);
     variantInfo.value = data;
+    feedback.value = ''; // every option is now chosen
+
     if (data.image) activePhoto.value = data.image;
   } catch (problem) {
     variantInfo.value = null;
@@ -135,7 +141,10 @@ async function updateVariant() {
 
 function addProductToCart() {
   if ((product.value.choice_options?.length || product.value.colors?.length) && !variantInfo.value) {
-    feedback.value = 'Choose an available product option first.';
+    // Say which choice is still missing.
+    const missing = (product.value.choice_options || []).filter((option) => !selectedOptions.value[option.name]).map((option) => option.title);
+    if (product.value.colors?.length && !selectedColor.value) missing.push('Color');
+    feedback.value = missing.length ? `Please choose: ${missing.join(', ')}.` : 'This option is unavailable. Please choose another.';
     return;
   }
   cart.add({ ...product.value, variation: variantInfo.value?.variant || '' });
@@ -153,11 +162,12 @@ async function toggleWishlist() {
 
 async function submitReview() {
   if (!userId()) { feedback.value = 'Sign in to leave a review.'; return; }
+  if (!reviewForm.value.rating) { feedback.value = 'Please choose a star rating.'; return; }
   try {
     const { data } = await customerApi.submitReview({ product_id: product.value.id, user_id: userId(), ...reviewForm.value });
     feedback.value = data?.message || 'Review submitted.';
     if (data?.result) {
-      reviewForm.value.comment = '';
+      reviewForm.value = { rating: 0, comment: '' };
       const response = await customerApi.reviews(product.value.id);
       reviews.value = response.data?.data?.data || response.data?.data || [];
     }
@@ -237,12 +247,15 @@ watch(productKey, (key) => {
     </div>
     <section class="border-t border-gray-100 p-4 sm:p-6">
       <div class="flex flex-wrap items-center justify-between gap-3"><h2 class="text-lg font-bold text-ink">Customer reviews <span class="font-normal text-muted">({{ product.rating_count || reviews.length }})</span></h2><RouterLink to="/messages" class="text-sm font-semibold text-brand">Ask the seller</RouterLink></div>
-      <form v-if="userId()" class="mt-4 grid gap-3 sm:grid-cols-[120px_minmax(0,1fr)_auto]" @submit.prevent="submitReview">
-        <select v-model.number="reviewForm.rating" class="rounded-lg border border-gray-200 px-3 py-2 text-sm"><option v-for="score in 5" :key="score" :value="6-score">{{ 6-score }} stars</option></select>
-        <input v-model.trim="reviewForm.comment" required class="min-w-0 rounded-lg border border-gray-200 px-3 py-2 text-sm" placeholder="Share your experience" />
-        <button class="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white">Submit review</button>
+      <form v-if="userId()" class="mt-4 rounded-xl border border-gray-100 bg-gray-50/60 p-4" @submit.prevent="submitReview">
+        <p class="text-sm font-semibold text-ink">Your rating</p>
+        <StarRating v-model="reviewForm.rating" class="mt-1" label="Your rating" />
+        <div class="mt-3 grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <input v-model.trim="reviewForm.comment" required class="min-w-0 rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm" placeholder="Share your experience" aria-label="Your review" />
+          <button class="rounded-lg bg-brand px-4 py-2 text-sm font-bold text-white hover:bg-brand-hover">Submit review</button>
+        </div>
       </form>
-      <div v-if="reviews.length" class="mt-4 divide-y divide-gray-100"><article v-for="(review, index) in reviews" :key="index" class="py-3"><p class="text-sm font-semibold text-ink">{{ review.user_name }} <span class="ml-2 text-amber-500">{{ '★'.repeat(Math.round(review.rating || 0)) }}</span></p><p class="mt-1 text-sm text-muted">{{ review.comment }}</p><p class="mt-1 text-xs text-gray-400">{{ review.time }}</p></article></div>
+      <div v-if="reviews.length" class="mt-4 divide-y divide-gray-100"><article v-for="(review, index) in reviews" :key="index" class="py-3"><p class="text-sm font-semibold text-ink">{{ review.user_name }} <span class="ml-2 tracking-tight" :aria-label="`${Math.round(review.rating || 0)} out of 5 stars`"><span class="text-amber-400">{{ '★'.repeat(Math.round(review.rating || 0)) }}</span><span class="text-gray-300">{{ '★'.repeat(5 - Math.round(review.rating || 0)) }}</span></span></p><p class="mt-1 text-sm text-muted">{{ review.comment }}</p><p class="mt-1 text-xs text-gray-400">{{ review.time }}</p></article></div>
       <p v-else class="mt-3 text-sm text-muted">No reviews yet.</p>
     </section>
   </article>

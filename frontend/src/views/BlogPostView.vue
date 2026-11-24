@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { computed, ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink, useRoute } from 'vue-router';
@@ -39,7 +40,7 @@ watch(() => route.params.slug, load, { immediate: true });
     <div v-if="loading" class="mt-4 h-96 animate-pulse rounded-2xl bg-white" />
     <p v-else-if="error" class="mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700" role="alert">{{ error }}</p>
     <div v-else-if="post" class="mt-4 overflow-hidden rounded-2xl bg-white shadow-card">
-      <img v-if="post.banner" :src="post.banner" :alt="post.title" class="aspect-[16/9] w-full object-cover" />
+      <img v-if="post.banner" :src="resolveAssetUrl(post.banner)" :alt="post.title" class="aspect-[16/9] w-full object-cover" />
       <div class="p-6 sm:p-10">
         <p class="text-xs text-muted">{{ post.category }}<span v-if="post.category && post.date"> · </span>{{ post.date }}</p>
         <h1 class="mt-2 text-3xl font-extrabold text-ink">{{ post.title }}</h1>

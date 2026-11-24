@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink, useRoute, useRouter } from 'vue-router';
@@ -59,7 +60,7 @@ watch(() => route.query, load, { immediate: true, deep: true });
         <div v-for="item in 6" :key="item" class="h-72 animate-pulse rounded-xl bg-white" />
       </template>
       <RouterLink v-for="post in posts" v-else :key="post.id" :to="{ name: 'blog-post', params: { slug: post.slug } }" class="group overflow-hidden rounded-xl bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-lg">
-        <img v-if="post.banner" :src="post.banner" :alt="post.title" class="aspect-[16/9] w-full object-cover" loading="lazy" />
+        <img v-if="post.banner" :src="resolveAssetUrl(post.banner)" :alt="post.title" class="aspect-[16/9] w-full object-cover" loading="lazy" />
         <div v-else class="aspect-[16/9] bg-gradient-to-br from-brand-tint to-gray-100" />
         <div class="p-4">
           <p class="text-xs text-muted">{{ post.category }}<span v-if="post.category && post.date"> · </span>{{ post.date }}</p>

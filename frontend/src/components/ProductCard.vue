@@ -113,7 +113,17 @@ function priceLabel(value, formattedValue) {
       </div>
     </RouterLink>
     <div class="px-3 pb-3 sm:px-4 sm:pb-4">
+      <!-- Products with size/colour options are chosen on the product page. -->
+      <RouterLink
+        v-if="product.variant_product"
+        :to="productRoute(product)"
+        class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-tint px-3 py-2.5 text-xs font-bold text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 sm:py-2"
+      >
+        <span class="grid h-5 w-5 place-items-center rounded-full bg-white/80 text-[11px] leading-none" aria-hidden="true">⋯</span>
+        Choose options
+      </RouterLink>
       <button
+        v-else
         class="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-tint px-3 py-2.5 text-xs font-bold text-brand transition-colors hover:bg-brand hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-60 sm:py-2"
         type="button"
         :disabled="adding"

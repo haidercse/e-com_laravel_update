@@ -14,6 +14,7 @@ class ProductCollection extends ResourceCollection
                     'id' => $data->id,
                     'name' => $data->getTranslation('name'),
                     'slug' => $data->slug,
+                    'variant_product' => (bool) $data->variant_product,
                     'photos' => explode(',', $data->photos),
                     'thumbnail_image' => api_asset($data->thumbnail_img),
                     'base_price' => (double) home_base_price($data, false),

@@ -2,7 +2,7 @@
 import { computed, onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { useRoute, useRouter } from 'vue-router';
-import api, { extractList } from '../services/api';
+import api, { extractList, resolveAssetUrl } from '../services/api';
 import { useAuth } from '../services/auth';
 import { useCart } from '../services/cart';
 import { authApi, catalogApi, customerApi, gatewayApi, commerceApi } from '../services/endpoints';
@@ -823,7 +823,7 @@ function money(value) {
                       <div class="divide-y divide-gray-100">
                         <div v-for="item in detailItems" :key="item.id" class="flex items-center justify-between gap-3 p-3.5 text-xs">
                           <div class="flex items-center gap-3 min-w-0">
-                            <img v-if="item.product_thumbnail_image" :src="item.product_thumbnail_image" class="h-10 w-10 rounded-md bg-gray-50 object-cover border border-gray-100 shrink-0" alt="Product" />
+                            <img v-if="item.product_thumbnail_image" :src="resolveAssetUrl(item.product_thumbnail_image)" class="h-10 w-10 rounded-md bg-gray-50 object-cover border border-gray-100 shrink-0" alt="Product" />
                             <div class="min-w-0">
                               <p class="font-semibold text-ink truncate">{{ item.product_name }}</p>
                               <p v-if="item.variation" class="text-muted text-[11px]">Variant: {{ item.variation }}</p>
@@ -912,7 +912,7 @@ function money(value) {
           <h2 class="text-lg font-bold text-ink">Saved items</h2>
           <div v-if="wishlist.length" class="mt-4 divide-y divide-gray-100">
             <article v-for="entry in wishlist" :key="entry.id" class="flex items-center gap-4 py-3">
-              <img :src="entry.product?.thumbnail_image" :alt="entry.product?.name" class="h-16 w-16 rounded-lg bg-gray-50 object-contain" />
+              <img :src="resolveAssetUrl(entry.product?.thumbnail_image)" :alt="entry.product?.name" class="h-16 w-16 rounded-lg bg-gray-50 object-contain" />
               <div class="min-w-0 flex-1"><RouterLink :to="productRoute(entry.product)" class="font-semibold text-ink hover:text-brand">{{ entry.product?.name }}</RouterLink><p class="mt-1 text-sm text-muted">{{ entry.product?.base_price }}</p></div>
               <button class="text-xs font-semibold text-red-600" type="button" @click="removeSaved(entry)">Remove</button>
             </article>
@@ -947,7 +947,7 @@ function money(value) {
           <h2 class="text-lg font-bold text-ink">Profile settings</h2>
           <form class="mt-4 max-w-lg space-y-4" @submit.prevent="saveProfile">
             <label class="flex items-center gap-4 text-sm font-semibold text-ink">
-              <img v-if="user.avatar_original || user.avatar" :src="user.avatar_original || user.avatar" alt="Profile" class="h-16 w-16 rounded-full bg-gray-100 object-cover"/>
+              <img v-if="user.avatar_original || user.avatar" :src="resolveAssetUrl(user.avatar_original || user.avatar)" alt="Profile" class="h-16 w-16 rounded-full bg-gray-100 object-cover"/>
               <span v-else class="grid h-16 w-16 place-items-center rounded-full bg-brand-tint text-xl font-bold text-brand">{{ (user.name || 'U').slice(0, 1) }}</span>
               <span>Profile photo<input type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="mt-1 block w-full text-xs font-normal text-muted" @change="uploadAvatar" /></span>
             </label>

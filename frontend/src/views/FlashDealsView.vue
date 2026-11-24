@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { onMounted, ref } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
@@ -44,7 +45,7 @@ onMounted(async () => {
         class="group overflow-hidden rounded-xl bg-white shadow-card transition hover:-translate-y-0.5 hover:shadow-lg"
       >
         <div class="relative aspect-[16/9] bg-brand-tint">
-          <img v-if="deal.banner" :src="deal.banner" :alt="deal.title" class="h-full w-full object-cover" loading="lazy" />
+          <img v-if="deal.banner" :src="resolveAssetUrl(deal.banner)" :alt="deal.title" class="h-full w-full object-cover" loading="lazy" />
           <div class="absolute bottom-3 left-3"><Countdown :until="deal.date" /></div>
         </div>
         <div class="flex items-center justify-between gap-3 p-4">

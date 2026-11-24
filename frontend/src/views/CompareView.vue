@@ -1,4 +1,5 @@
 <script setup>
+import { resolveAssetUrl } from '../services/api';
 import { ref, watch } from 'vue';
 import { useHead } from '@unhead/vue';
 import { RouterLink } from 'vue-router';
@@ -58,7 +59,7 @@ const rows = [
             <th class="w-36 p-4 font-semibold text-muted" scope="col"><span class="sr-only">Detail</span></th>
             <th v-for="product in products" :key="product.id" class="p-4 align-top" scope="col">
               <RouterLink :to="productRoute(product)">
-                <img :src="product.thumbnail_image || product.photos?.[0]?.path" :alt="product.name" class="mx-auto h-32 w-32 rounded-lg bg-gray-50 object-contain" />
+                <img :src="resolveAssetUrl(product.thumbnail_image || product.photos?.[0]?.path)" :alt="product.name" class="mx-auto h-32 w-32 rounded-lg bg-gray-50 object-contain" />
                 <span class="mt-3 line-clamp-2 block font-semibold text-ink hover:text-brand">{{ product.name }}</span>
               </RouterLink>
             </th>

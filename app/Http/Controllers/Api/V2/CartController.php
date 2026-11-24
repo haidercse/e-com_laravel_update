@@ -140,7 +140,10 @@ class CartController extends Controller
         if (!$product_stock) {
             return response()->json([
                 'result' => false,
-                'message' => translate('This product option is unavailable.'),
+                // No variant sent for a product that has options (size, colour...).
+                'message' => $variant === '' && $product->variant_product
+                    ? translate('Please choose the product options (size, colour, etc.) first.')
+                    : translate('This product option is unavailable.'),
             ], 422);
         }
 

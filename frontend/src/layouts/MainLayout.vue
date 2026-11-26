@@ -3,6 +3,8 @@ import { resolveAssetUrl } from '../services/api';
 import { computed, onMounted, ref } from 'vue';
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router';
 import CategoryAccordion from '../components/CategoryAccordion.vue';
+import ToastHost from '../components/ToastHost.vue';
+import { useWishlist } from '../services/wishlist';
 import { useCart } from '../services/cart';
 import { useI18n } from '../services/i18n';
 import { useAuth } from '../services/auth';
@@ -14,6 +16,7 @@ const router = useRouter();
 const cart = useCart();
 const auth = useAuth();
 const compare = useCompare();
+const wishlist = useWishlist();
 const { locale, setLocale, t } = useI18n();
 const cartOpen = ref(false);
 const menuOpen = ref(false);
@@ -40,6 +43,7 @@ const navSections = {
   messages: ['messages'],
   delivery: ['delivery'],
   account: ['account'],
+  wishlist: ['wishlist'],
 };
 
 function isActive(section) {
@@ -109,6 +113,7 @@ function toggleMenu() {
 
 <template>
   <div class="min-h-screen bg-app pb-20 md:pb-0">
+    <ToastHost />
     <header class="sticky top-0 z-30 border-b border-gray-100 bg-white shadow-sm">
       <div class="mx-auto max-w-7xl px-3 sm:px-6">
         <div class="flex h-14 items-center gap-2 sm:gap-4">
@@ -196,6 +201,18 @@ function toggleMenu() {
               <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 16V11a6 6 0 1 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" />
               </svg>
+            </RouterLink>
+            <!-- On phones the wishlist is in the bottom navigation instead. -->
+            <RouterLink
+              to="/wishlist"
+              class="relative hidden h-10 w-10 items-center justify-center rounded-full transition-colors hover:bg-brand-tint active:scale-95 sm:flex"
+              :class="isActive('wishlist') ? 'text-red-500' : 'text-ink'"
+              :aria-label="`Wishlist${wishlist.count.value ? ` (${wishlist.count.value})` : ''}`"
+            >
+              <svg viewBox="0 0 24 24" class="h-6 w-6" :class="wishlist.count.value ? 'fill-red-500 text-red-500' : 'fill-transparent'" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                <path stroke-linejoin="round" d="M12 20s-7-4.4-9.2-8.6C1.3 8.3 3 5 6.3 5c2 0 3.2 1.1 3.7 2 .5-.9 1.7-2 3.7-2 3.3 0 5 3.3 3.5 6.4C19 15.6 12 20 12 20z" />
+              </svg>
+              <span v-if="wishlist.count.value" class="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">{{ wishlist.count.value }}</span>
             </RouterLink>
             <RouterLink
               to="/account"
@@ -317,7 +334,7 @@ function toggleMenu() {
       </div>
     </footer>
 
-    <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgb(17_24_39/6%)] md:hidden" :aria-label="t('header.home')">
+    <nav class="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-gray-100 bg-white pb-[env(safe-area-inset-bottom)] shadow-[0_-2px_12px_rgb(17_24_39/6%)] md:hidden" :aria-label="t('header.home')">
       <RouterLink
         to="/"
         class="flex flex-col items-center gap-1 py-2 text-[11px] transition-colors"
@@ -340,6 +357,21 @@ function toggleMenu() {
           <rect x="13" y="13" width="8" height="8" rx="1.5" />
         </svg>
         <span>{{ t('nav.categories') }}</span>
+      </RouterLink>
+      <RouterLink
+        to="/wishlist"
+        class="relative flex flex-col items-center gap-1 py-2 text-[11px] transition-colors active:scale-95"
+        :class="isActive('wishlist') ? 'text-red-500' : 'text-muted'"
+        :aria-label="`Wishlist${wishlist.count.value ? ` (${wishlist.count.value})` : ''}`"
+      >
+        <svg viewBox="0 0 24 24" class="h-5 w-5" :class="isActive('wishlist') ? 'fill-red-500' : 'fill-transparent'" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <path stroke-linejoin="round" d="M12 20s-7-4.4-9.2-8.6C1.3 8.3 3 5 6.3 5c2 0 3.2 1.1 3.7 2 .5-.9 1.7-2 3.7-2 3.3 0 5 3.3 3.5 6.4C19 15.6 12 20 12 20z" />
+        </svg>
+        <span>{{ locale === 'bn' ? 'পছন্দ' : 'Saved' }}</span>
+        <span
+          v-if="wishlist.count.value"
+          class="absolute left-1/2 top-1 ml-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white"
+        >{{ wishlist.count.value }}</span>
       </RouterLink>
       <button
         class="relative flex flex-col items-center gap-1 py-2 text-[11px] text-muted transition-colors active:scale-95"

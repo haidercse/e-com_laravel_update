@@ -388,5 +388,6 @@ Route::view('/order-confirmed', 'frontend.vue-storefront');
 Route::view('/support-tickets', 'frontend.vue-storefront');
 Route::view('/support-tickets/{id}', 'frontend.vue-storefront');
 Route::view('/notifications', 'frontend.vue-storefront');
+Route::view('/wishlist', 'frontend.vue-storefront');
 Route::view('/policies/{type}', 'frontend.vue-storefront');
 Route::view('/{slug}', 'frontend.vue-storefront')->name('custom-pages.show_custom_page');

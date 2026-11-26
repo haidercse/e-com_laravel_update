@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router';
 import { resolveAssetUrl } from '../services/api';
 import { useI18n } from '../services/i18n';
 import { productRoute } from '../services/products';
+import WishlistButton from './WishlistButton.vue';
 
 const { t } = useI18n();
 
@@ -112,6 +113,8 @@ function priceLabel(value, formattedValue) {
         </div>
       </div>
     </RouterLink>
+    <!-- Outside the link so tapping the heart does not open the product. -->
+    <WishlistButton :product="product" class="absolute right-2 top-2 z-10 sm:right-3 sm:top-3" />
     <div class="px-3 pb-3 sm:px-4 sm:pb-4">
       <!-- Products with size/colour options are chosen on the product page. -->
       <RouterLink

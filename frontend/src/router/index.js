@@ -28,6 +28,7 @@ const BlogListView = () => import('../views/BlogListView.vue');
 const BlogPostView = () => import('../views/BlogPostView.vue');
 const SupportTicketsView = () => import('../views/SupportTicketsView.vue');
 const NotificationsView = () => import('../views/NotificationsView.vue');
+const WishlistView = () => import('../views/WishlistView.vue');
 
 const policyPages = ['sellerpolicy', 'returnpolicy', 'supportpolicy', 'terms', 'privacypolicy'];
 
@@ -87,6 +88,7 @@ const router = createRouter({
         { path: 'support-tickets', name: 'support-tickets', component: SupportTicketsView },
         { path: 'support-tickets/:id', name: 'support-ticket', component: SupportTicketsView },
         { path: 'notifications', name: 'notifications', component: NotificationsView },
+        { path: 'wishlist', name: 'wishlist', component: WishlistView },
         { path: 'policies/:type', name: 'policy', component: PolicyView },
         ...policyPages.map((slug) => ({ path: slug, name: `page-${slug}`, component: PolicyView, meta: { slug } })),
         // Admin-made custom pages live at /{slug}, as in the Blade site.

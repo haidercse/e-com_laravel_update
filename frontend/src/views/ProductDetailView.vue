@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router';
 import api, { resolveAssetUrl } from '../services/api';
 import ProductGrid from '../components/ProductGrid.vue';
 import StarRating from '../components/StarRating.vue';
+import WishlistButton from '../components/WishlistButton.vue';
 import { useCart } from '../services/cart';
 import { useCompare } from '../services/compare';
 import { catalogApi, customerApi } from '../services/endpoints';
@@ -20,7 +21,6 @@ const loading = ref(true);
 const error = ref('');
 const cart = useCart();
 const reviews = ref([]);
-const wishlisted = ref(false);
 const reviewForm = ref({ rating: 0, comment: '' }); // 0 = no star picked yet
 const feedback = ref('');
 const selectedOptions = ref({});
@@ -98,14 +98,13 @@ async function loadProduct() {
     activePhoto.value = '';
     related.value = [];
     sellerTop.value = [];
-    const [reviewResult, wishlistResult, relatedResult, sellerResult] = await Promise.allSettled([
+    // Wishlist state comes from the shared wishlist service (WishlistButton).
+    const [reviewResult, relatedResult, sellerResult] = await Promise.allSettled([
       customerApi.reviews(productId),
-      userId() ? customerApi.isWishlisted({ product_id: productId, user_id: userId() }) : Promise.resolve(null),
       catalogApi.relatedProducts(productId),
       catalogApi.topFromSeller(productId),
     ]);
     if (reviewResult.status === 'fulfilled') reviews.value = reviewResult.value.data?.data?.data || reviewResult.value.data?.data || [];
-    if (wishlistResult.status === 'fulfilled' && wishlistResult.value) wishlisted.value = Boolean(wishlistResult.value.data?.is_in_wishlist);
     if (relatedResult.status === 'fulfilled') related.value = listOf(relatedResult.value.data);
     const sameId = (item) => String(item.id) === String(productId);
     if (sellerResult.status === 'fulfilled') sellerTop.value = listOf(sellerResult.value.data).filter((item) => !sameId(item));
@@ -148,16 +147,6 @@ function addProductToCart() {
     return;
   }
   cart.add({ ...product.value, variation: variantInfo.value?.variant || '' });
-}
-
-async function toggleWishlist() {
-  if (!userId()) { feedback.value = 'Sign in to save products.'; return; }
-  try {
-    const params = { product_id: product.value.id, user_id: userId() };
-    const { data } = wishlisted.value ? await customerApi.removeWishlistProduct(params) : await customerApi.addWishlistProduct(params);
-    wishlisted.value = Boolean(data?.is_in_wishlist);
-    feedback.value = data?.message || '';
-  } catch (problem) { feedback.value = problem.response?.data?.message || problem.message; }
 }
 
 async function submitReview() {
@@ -239,7 +228,7 @@ watch(productKey, (key) => {
         <p v-if="feedback" class="mt-3 rounded-lg bg-brand-tint px-3 py-2 text-sm text-ink" role="status">{{ feedback }}</p>
         <div class="mt-5 flex flex-wrap gap-3">
           <button class="rounded-full bg-brand px-6 py-3 font-semibold text-white transition hover:bg-brand-hover disabled:opacity-60" :disabled="variantLoading || (variantInfo && !variantInfo.stock)" type="button" @click="addProductToCart">{{ variantLoading ? 'Checking option…' : 'Add to cart' }}</button>
-          <button class="rounded-full border border-brand px-6 py-3 font-semibold text-brand transition hover:bg-brand-tint" type="button" @click="toggleWishlist">{{ wishlisted ? '♥ Saved' : '♡ Save item' }}</button>
+          <WishlistButton :product="product" variant="pill" />
           <button class="rounded-full border border-gray-200 px-6 py-3 text-sm font-semibold text-ink hover:border-brand" type="button" :aria-pressed="compare.has(product.id)" @click="compare.has(product.id) ? compare.remove(product.id) : compare.add(product.id)">{{ compare.has(product.id) ? '✓ In compare' : 'Compare' }}</button>
           <RouterLink v-if="product.seller_id" :to="{ name: 'messages', query: { product: product.id } }" class="rounded-full border border-gray-200 px-6 py-3 text-sm font-semibold text-ink hover:border-brand">Message seller</RouterLink>
         </div>

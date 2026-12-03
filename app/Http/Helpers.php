@@ -455,35 +455,45 @@ if (!function_exists('renderStarRating')) {
 
 function translate($key, $lang = null)
 {
+    // Per-request in-memory store: the large translation arrays are read from
+    // the cache once per request instead of twice on every translate() call.
+    static $loaded = [];
+
     if($lang == null){
         $lang = App::getLocale();
     }
+    $default_lang = env('DEFAULT_LANGUAGE', 'en');
 
     $lang_key = preg_replace('/[^A-Za-z0-9\_]/', '', str_replace(' ', '_', strtolower($key)));
 
-    $translations_default = Cache::rememberForever('translations-'.env('DEFAULT_LANGUAGE', 'en'), function () {
-        return Translation::where('lang', env('DEFAULT_LANGUAGE', 'en'))->pluck('lang_value', 'lang_key')->toArray();
-    });
+    if(!isset($loaded[$default_lang])){
+        $loaded[$default_lang] = Cache::rememberForever('translations-'.$default_lang, function () use ($default_lang) {
+            return Translation::where('lang', $default_lang)->pluck('lang_value', 'lang_key')->toArray();
+        });
+    }
 
-    if(!isset($translations_default[$lang_key])){
+    if(!isset($loaded[$default_lang][$lang_key])){
         $translation_def = new Translation;
-        $translation_def->lang = env('DEFAULT_LANGUAGE', 'en');
+        $translation_def->lang = $default_lang;
         $translation_def->lang_key = $lang_key;
         $translation_def->lang_value = $key;
         $translation_def->save();
-        Cache::forget('translations-'.env('DEFAULT_LANGUAGE', 'en'));
+        Cache::forget('translations-'.$default_lang);
+        $loaded[$default_lang][$lang_key] = $key;
     }
 
-    $translation_locale = Cache::rememberForever('translations-'.$lang, function () use ($lang) {
-        return Translation::where('lang', $lang)->pluck('lang_value', 'lang_key')->toArray();
-    });
+    if(!isset($loaded[$lang])){
+        $loaded[$lang] = Cache::rememberForever('translations-'.$lang, function () use ($lang) {
+            return Translation::where('lang', $lang)->pluck('lang_value', 'lang_key')->toArray();
+        });
+    }
 
     //Check for session lang
-    if(isset($translation_locale[$lang_key])){
-        return $translation_locale[$lang_key];
+    if(isset($loaded[$lang][$lang_key])){
+        return $loaded[$lang][$lang_key];
     }
-    elseif(isset($translations_default[$lang_key])){
-        return $translations_default[$lang_key];
+    elseif(isset($loaded[$default_lang][$lang_key])){
+        return $loaded[$default_lang][$lang_key];
     }
     else{
         return $key;
@@ -681,17 +691,29 @@ if (!function_exists('isUnique')) {
 if (!function_exists('get_setting')) {
     function get_setting($key, $default = null, $lang = false)
     {
-        $settings = Cache::remember('business_settings', 86400, function () {
-            return BusinessSetting::all();
-        });
-
-        if ($lang == false) {
-            $setting = $settings->where('type', $key)->first();
-        } else {
-            $setting = $settings->where('type', $key)->where('lang', $lang)->first();
-            $setting = !$setting ? $settings->where('type', $key)->first() : $setting;
+        // Build a per-request lookup index once: scanning the Eloquent
+        // collection on every call was the slowest part of each admin page.
+        static $byType = null, $byTypeLang = null;
+        if ($byType === null) {
+            $settings = Cache::remember('business_settings', 86400, function () {
+                return BusinessSetting::all();
+            });
+            $byType = [];
+            $byTypeLang = [];
+            foreach ($settings as $s) {
+                if (!array_key_exists($s->type, $byType)) {
+                    $byType[$s->type] = $s->value;
+                }
+                if ($s->lang !== null && !isset($byTypeLang[$s->type][$s->lang])) {
+                    $byTypeLang[$s->type][$s->lang] = $s->value;
+                }
+            }
         }
-        return $setting == null ? $default : $setting->value;
+
+        if ($lang != false && isset($byTypeLang[$key]) && array_key_exists($lang, $byTypeLang[$key])) {
+            return $byTypeLang[$key][$lang];
+        }
+        return array_key_exists($key, $byType) ? $byType[$key] : $default;
     }
 }
 
@@ -899,9 +921,12 @@ if (!function_exists('calculateCommissionAffilationClubPoint')) {
 if (!function_exists('addon_is_activated')) {
     function addon_is_activated($identifier, $default = null)
     {
-        $addons = Cache::remember('addons', 86400, function () {
-            return Addon::all();
-        });
+        static $addons = null;
+        if ($addons === null) {
+            $addons = Cache::remember('addons', 86400, function () {
+                return Addon::all();
+            });
+        }
 
         $activation = $addons->where('unique_identifier', $identifier)->where('activated', 1)->first();
         return $activation == null ? false : true;

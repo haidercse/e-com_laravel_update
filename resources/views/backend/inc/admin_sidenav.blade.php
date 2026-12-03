@@ -556,14 +556,14 @@
                             @endif
 
                             @php
-                                $conversation = \App\Models\Conversation::where('receiver_id', Auth::user()->id)->where('receiver_viewed', '1')->get();
+                                $conversation = \App\Models\Conversation::where('receiver_id', Auth::user()->id)->where('receiver_viewed', '1')->count();
                             @endphp
                             @if(Auth::user()->user_type == 'admin' || in_array('12', json_decode(Auth::user()->staff->role->permissions)))
                                 <li class="aiz-side-nav-item">
                                     <a href="{{ route('conversations.admin_index') }}" class="aiz-side-nav-link {{ areActiveRoutes(['conversations.admin_index', 'conversations.admin_show'])}}">
                                         <span class="aiz-side-nav-text">{{translate('Product Queries')}}</span>
-                                        @if (count($conversation) > 0)
-                                            <span class="badge badge-info">{{ count($conversation) }}</span>
+                                        @if ($conversation > 0)
+                                            <span class="badge badge-info">{{ $conversation }}</span>
                                         @endif
                                     </a>
                                 </li>
